@@ -139,3 +139,7 @@ deploy/            # Dockerfiles, nginx
 V1 is a working centralized system. It is **not** Sybil-proof, not blockchain-based (deliberately — extension points documented), and the Sybil/collusion defenses are heuristics with disclosed limits. See [THREAT_MODEL](docs/THREAT_MODEL.md) and [FINAL_AUDIT](docs/FINAL_AUDIT.md).
 
 License: Apache-2.0. All demo data is synthetic.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
