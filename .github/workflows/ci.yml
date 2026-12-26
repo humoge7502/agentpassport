@@ -17,7 +17,13 @@ jobs:
         with:
           python-version: "3.13"
       - name: Install
-        run: uv venv .venv && uv pip install -e ".[dev]"
+        run: |
+          uv venv .venv
+          # --python pins the install target: setup-uv activates a
+          # repo-root venv (VIRTUAL_ENV), which uv pip would otherwise
+          # silently prefer over backend/.venv, leaving ruff/pytest
+          # missing for the steps below (exit 127).
+          uv pip install --python .venv/bin/python -e ".[dev]"
       - name: Lint (ruff)
         run: ./.venv/bin/ruff check app tests lab benchmarks
       - name: Tests
