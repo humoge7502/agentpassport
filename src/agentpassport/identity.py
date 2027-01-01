@@ -236,8 +236,12 @@ class IdentityService:
             sets = ", ".join(f"{k} = ?" for k in updates)
             conn.execute(f"UPDATE agents SET {sets} WHERE id = ? AND org_id = ?", [*updates.values(), agent_id, org_id])
             self._event(conn, org_id, agent_id, "updated", {"fields": sorted(updates.keys())}, actor)
-            for trig, detail in triggers:
-                self.p.trust.open_epoch(conn, org_id, agent_id, trig, detail)
+            if triggers:
+                primary, first_detail = triggers[0]
+                self.p.trust.open_epoch(
+                    conn, org_id, agent_id, primary,
+                    {"changes": [d for _t, d in triggers], "trigger_types": [t for t, _d in triggers]},
+                )
             self.p.control.audit(conn, org_id, actor, "agent.update", "agent", agent_id, {"fields": sorted(updates.keys())})
             agent = self._load_agent(conn, org_id, agent_id)
             return self._agent_view(conn, agent)
@@ -332,15 +336,15 @@ class IdentityService:
                 private_out = export_private_key(priv)
             if conn.execute("SELECT 1 FROM agent_keys WHERE agent_id = ? AND public_key = ?", (agent_id, new_pub)).fetchone():
                 raise ConflictError("public key already registered for this agent")
-            new_key_id = new_key_id()
+            new_kid = new_key_id()
             fp = key_fingerprint(new_pub)
             conn.execute("UPDATE agent_keys SET status = 'rotated', rotated_at = ? WHERE agent_id = ? AND status = 'active'", (now, agent_id))
             conn.execute(
                 "INSERT INTO agent_keys(agent_id, key_id, public_key, algorithm, fingerprint, status, created_at) VALUES (?,?,?,?,?,?,?)",
-                (agent_id, new_key_id, new_pub, "ed25519", fp, "active", now),
+                (agent_id, new_kid, new_pub, "ed25519", fp, "active", now),
             )
             payload = {
-                "v": 1, "agent_id": agent_id, "org_id": org_id, "name": agent["name"], "key_id": new_key_id,
+                "v": 1, "agent_id": agent_id, "org_id": org_id, "name": agent["name"], "key_id": new_kid,
                 "public_key": new_pub, "issuer_id": issuer["id"], "issuer_public_key": issuer["public_key"],
                 "issued_at": now, "status": agent["status"], "rotated_from_key_id": agent["identity_doc"] and pj(agent["identity_doc"], {}).get("payload", {}).get("key_id"),
             }
@@ -349,18 +353,18 @@ class IdentityService:
                 "UPDATE agents SET identity_doc = ?, updated_at = ? WHERE id = ? AND org_id = ?",
                 (j(doc), now, agent_id, org_id),
             )
-            self.p.trust.open_epoch(conn, org_id, agent_id, "key_material", {"key_id": new_key_id, "fingerprint": fp})
+            self.p.trust.open_epoch(conn, org_id, agent_id, "key_material", {"key_id": new_kid, "fingerprint": fp})
             self.p.ledger.append(
                 conn, org_id, "identity.key_rotated",
-                {"agent_id": agent_id, "new_key_id": new_key_id, "key_fingerprint": fp},
+                {"agent_id": agent_id, "new_key_id": new_kid, "key_fingerprint": fp},
                 actor=actor, subject=agent_id,
             )
-            self._event(conn, org_id, agent_id, "key_rotated", {"key_id": new_key_id, "fingerprint": fp}, actor)
-            self.p.control.audit(conn, org_id, actor, "agent.rotate_key", "agent", agent_id, {"key_id": new_key_id})
+            self._event(conn, org_id, agent_id, "key_rotated", {"key_id": new_kid, "fingerprint": fp}, actor)
+            self.p.control.audit(conn, org_id, actor, "agent.rotate_key", "agent", agent_id, {"key_id": new_kid})
             view = self._agent_view(conn, self._load_agent(conn, org_id, agent_id))
         return {
             "agent": view,
-            "credentials": {"agent_id": agent_id, "key_id": new_key_id, "public_key": new_pub, "private_key": private_out},
+            "credentials": {"agent_id": agent_id, "key_id": new_kid, "public_key": new_pub, "private_key": private_out},
             "identity_document": doc,
         }
 
@@ -394,7 +398,7 @@ class IdentityService:
             key = conn.execute(
                 "SELECT * FROM agent_keys WHERE agent_id = ? AND key_id = ?", (agent_id, key_id)
             ).fetchone()
-            if not key or key["status"] == "revoked":
+            if not key or key["status"] != "active":
                 return False
             message = auth_challenge_message(ch["nonce"], agent_id)
             if not verify_bytes(key["public_key"], message, signature):
@@ -407,7 +411,9 @@ class IdentityService:
             key = conn.execute(
                 "SELECT * FROM agent_keys WHERE agent_id = ? AND key_id = ?", (agent_id, key_id)
             ).fetchone()
-        if not key or key["status"] == "revoked":
+        # A revoked key still verifies cryptographically so the gateway can attribute an
+        # explicit AGENT_REVOKED decision; rotated (superseded) keys stop signing immediately.
+        if not key or key["status"] == "rotated":
             return False
         return verify_bytes(key["public_key"], message, signature)
 

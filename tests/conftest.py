@@ -157,6 +157,46 @@ class Helper:
                              json={"decision": decision, "reason": reason}, headers=org["headers"])
         return r
 
+    # ------------------------------------------------------------------ delegation helpers
+
+    def build_delegation(self, parent_token: str, delegator_creds: dict, subject_agent_id: str, *,
+                         actions: list[str] | None = None, resources: list[str] | None = None,
+                         constraints: dict | None = None, expires_at: str | None = None,
+                         max_depth: int | None = None, delegation_depth: int | None = None,
+                         parent_id: str | None = None, issuer_id: str | None = None,
+                         issuer_public_key: str | None = None, sign_with: str | None = None,
+                         mutate: dict | None = None) -> dict:
+        """Build (and sign) a delegated capability token payload. Overrides allow crafting attacks."""
+        import secrets
+
+        from agentpassport.authz.capabilities import decode_token, encode_token
+        from agentpassport.crypto import load_private_key
+
+        payload, _ = decode_token(parent_token)
+        c = dict(payload)
+        c.update({
+            "id": "cap_" + secrets.token_hex(10),
+            "subject_agent_id": subject_agent_id,
+            "issuer_type": "agent",
+            "issuer_id": issuer_id or delegator_creds["agent_id"],
+            "issuer_public_key": issuer_public_key or delegator_creds["public_key"],
+            "actions": actions if actions is not None else payload["actions"],
+            "resources": resources if resources is not None else payload["resources"],
+            "constraints": constraints if constraints is not None else payload["constraints"],
+            "issued_at": now_iso(),
+            "expires_at": expires_at or payload["expires_at"],
+            "delegation_depth": (payload["delegation_depth"] + 1) if delegation_depth is None else delegation_depth,
+            "max_depth": payload["max_depth"] if max_depth is None else max_depth,
+            "parent_id": parent_id or payload["id"],
+        })
+        if mutate:
+            c.update(mutate)
+        priv = load_private_key(sign_with or delegator_creds["private_key"])
+        return {"token": encode_token(c, priv), "payload": c}
+
+    def submit_delegation(self, token: str):
+        return self.client.post("/v1/gateway/delegate", json={"token": token})
+
 
 @pytest.fixture()
 def h(client) -> Helper:

@@ -85,10 +85,11 @@ class Constraints:
         }
 
     def tighter_or_equal(self, parent: "Constraints") -> bool:
-        """True if this (child) constraint set is no weaker than ``parent``."""
-        if parent.expires_at is not None:
-            if self.expires_at is None or parse_iso(self.expires_at) > parse_iso(parent.expires_at):
-                return False
+        """True if this (child) constraint set is no weaker than ``parent``.
+
+        Expiry is compared separately at token level (effective expiry of child
+        must not exceed effective expiry of parent).
+        """
         if parent.max_amount is not None:
             child_max = _dec(self.max_amount)
             if child_max is None or child_max > _dec(parent.max_amount):
@@ -193,6 +194,16 @@ def verify_token_signature(payload: dict[str, Any], signature_b64: str, public_k
     return verify_bytes(public_key, signing_message(payload), signature_b64)
 
 
+def _effective_expiry(claims: CapabilityClaims):
+    """Earliest of the token expiry and the constraint expiry."""
+    eff = parse_iso(claims.expires_at)
+    if claims.constraints.expires_at:
+        ce = parse_iso(claims.constraints.expires_at)
+        if ce < eff:
+            eff = ce
+    return eff
+
+
 @dataclass
 class AuthorityResult:
     valid: bool
@@ -284,13 +295,20 @@ class CapabilityService:
         if claims.org_id != org_id:
             raise ValidationError("token belongs to a different organisation")
         with self.db.transaction() as conn:
-            res = self._verify_chain_conn(conn, org_id, payload, sig, require_stored_parent=True)
+            res = self._verify_chain_conn(conn, org_id, payload, sig, require_stored_parent=True, allow_unregistered=True)
             if not res.valid:
                 raise ValidationError(f"delegation rejected: {res.reason_code} {res.detail}", code=res.reason_code)
             existing = conn.execute("SELECT id FROM capabilities WHERE id = ?", (claims.id,)).fetchone()
             if existing:
                 return {"capability": self._row_to_dict(claims, token, "active"), "token": token, "duplicate": True}
             self._store(conn, claims, token)
+            # A delegated chain change is a material change: the subject's trust epoch
+            # is reopened and requires explicit reverification before further execution.
+            self.p.trust.open_epoch(
+                conn, org_id, claims.subject_agent_id, "delegation_chain",
+                {"capability_id": claims.id, "parent_id": claims.parent_id,
+                 "delegation_depth": claims.delegation_depth, "issuer_agent_id": claims.issuer_id},
+            )
             self.p.ledger.append(
                 conn, org_id, "capability.delegated",
                 {"capability_id": claims.id, "parent_id": claims.parent_id, "subject_agent_id": claims.subject_agent_id,
@@ -368,7 +386,7 @@ class CapabilityService:
 
     def _verify_chain_conn(
         self, conn, org_id: str, payload: dict[str, Any], sig: str, *,
-        require_stored_parent: bool, now=None, _depth: int = 0,
+        require_stored_parent: bool, now=None, _depth: int = 0, allow_unregistered: bool = False,
     ) -> AuthorityResult:
         now = now or utcnow()
         claims = CapabilityClaims.from_payload(payload)
@@ -443,15 +461,19 @@ class CapabilityService:
                 return AuthorityResult(False, "DELEGATION_DEPTH_MISMATCH", "delegation depth does not follow parent")
             if claims.delegation_depth > parent_claims.max_depth:
                 return AuthorityResult(False, "DELEGATION_DEPTH_EXCEEDED", "maximum delegation depth reached")
+            if parse_iso(claims.expires_at) > parse_iso(parent_claims.expires_at) or \
+                    _effective_expiry(claims) > _effective_expiry(parent_claims):
+                return AuthorityResult(False, "DELEGATION_EXPIRY_EXCEEDS_PARENT",
+                                       "delegated capability expires after its parent")
             if not patterns_cover(parent_claims.actions, claims.actions):
                 return AuthorityResult(False, "DELEGATION_ACTION_EXPANSION", "delegated actions exceed parent scope")
             if not patterns_cover(parent_claims.resources, claims.resources):
                 return AuthorityResult(False, "DELEGATION_RESOURCE_EXPANSION", "delegated resources exceed parent scope")
             if not claims.constraints.tighter_or_equal(parent_claims.constraints):
                 return AuthorityResult(False, "DELEGATION_CONSTRAINT_WEAKENING", "delegated constraints weaken parent constraints")
-            if stored is None:
+            if stored is None and not allow_unregistered:
                 return AuthorityResult(False, "CAPABILITY_NOT_REGISTERED", "delegated capability is not registered")
-            if stored["status"] == "revoked":
+            if stored is not None and stored["status"] == "revoked":
                 return AuthorityResult(False, "CAPABILITY_REVOKED", "capability has been revoked")
             cap = self._claims_with_status(claims, stored, now)
             return AuthorityResult(True, capability=cap, chain=[self._chain_entry(cap)] + parent.chain)
@@ -459,12 +481,13 @@ class CapabilityService:
 
     def _claims_with_status(self, claims: CapabilityClaims, stored, now) -> dict[str, Any]:
         status = "active"
-        if stored["status"] == "revoked":
+        if stored is not None and stored["status"] == "revoked":
             status = "revoked"
         elif parse_iso(claims.expires_at) <= now:
             status = "expired"
-        d = self._row_to_dict(claims, stored["token_json"], status)
-        d["revoked_at"] = stored["revoked_at"]
+        token_json = stored["token_json"] if stored is not None else ""
+        d = self._row_to_dict(claims, token_json, status)
+        d["revoked_at"] = stored["revoked_at"] if stored is not None else None
         return d
 
     @staticmethod

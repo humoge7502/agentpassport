@@ -1,0 +1,30 @@
+{
+  "name": "agentpassport",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AgentPassport — Agent Trust, Authorization and Runtime Enforcement Infrastructure",
+  "license": "Apache-2.0",
+  "workspaces": [
+    "packages/*",
+    "sdk/typescript",
+    "apps/web"
+  ],
+  "scripts": {
+    "build": "npm run build --workspace=@agentpassport/core && npm run build --workspace=@agentpassport/server && npm run build --workspace=@agentpassport/sdk && npm run build --workspace=@agentpassport/web",
+    "build:core": "npm run build --workspace=@agentpassport/core",
+    "build:server": "npm run build --workspace=@agentpassport/server",
+    "build:sdk": "npm run build --workspace=@agentpassport/sdk",
+    "build:web": "npm run build --workspace=@agentpassport/web",
+    "typecheck": "npm run typecheck --workspace=@agentpassport/core && npm run typecheck --workspace=@agentpassport/server && npm run typecheck --workspace=@agentpassport/sdk && npm run typecheck --workspace=@agentpassport/web",
+    "test": "npm run test --workspace=@agentpassport/core && npm run test --workspace=@agentpassport/server && npm run test --workspace=@agentpassport/sdk",
+    "test:python": "python -m pytest sdk/python/tests -q",
+    "test:bench": "npm run test:bench --workspace=@agentpassport/core",
+    "lint": "npm run lint --workspace=@agentpassport/web && python -m ruff check sdk/python",
+    "dev:server": "npm run dev --workspace=@agentpassport/server",
+    "dev:web": "npm run dev --workspace=@agentpassport/web",
+    "start": "npm run start --workspace=@agentpassport/server"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  }
+}
