@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+
+# Runtime data and secrets
+data/
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.*
+*.pem
+*.key
+
+# Node
+node_modules/
+sdk/typescript/dist/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
