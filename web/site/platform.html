@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Platform architecture — AgentPassport</title>
+<meta name="description" content="AgentPassport architecture: control plane, runtime data plane, evidence plane and service boundaries.">
+<meta property="og:title" content="Platform architecture — AgentPassport">
+<meta property="og:description" content="AgentPassport architecture: control plane, runtime data plane, evidence plane and service boundaries.">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/site.css">
+</head>
+<body>
+<header class="site"><div class="container">
+  <a class="logo" href="/"><span class="logo-mark">A</span> AgentPassport</a>
+  <nav class="site"><a href="/product" class="">Product</a><a href="/platform" class="active">Platform</a><a href="/security" class="">Security</a><a href="/integrations" class="">Integrations</a><a href="/pricing" class="">Pricing</a><a href="/docs" class="">Docs</a></nav>
+  <div class="header-cta"><a class="btn sm" href="/app">Open console</a><a class="btn primary sm" href="/docs#quickstart">Get started</a></div>
+</div></header>
+
+<section class="hero" style="padding:72px 0 56px"><div class="container narrow">
+  <span class="eyebrow">Architecture</span>
+  <h1>Modular monolith today, clear boundaries for tomorrow.</h1>
+  <p class="lead">A Python platform (FastAPI + SQLite) with explicit service boundaries: identity, authorization, trust, evidence, federation, gateway, control plane and billing. One process, one database file, zero external dependencies to run.</p>
+</div></section>
+<section><div class="container">
+  <h2>Trust boundaries</h2>
+  <div class="grid-3" style="margin-top:20px">
+    <div class="feature"><h3>Control plane</h3><p>Authenticated humans and API keys manage agents, policies, approvals and settings. Role-based access (OWNER, ADMIN, SECURITY_ENGINEER, ANALYST, AUDITOR, VIEWER) is enforced server-side, scoped by organisation on every query.</p></div>
+    <div class="feature"><h3>Runtime data plane</h3><p>Agents authenticate with Ed25519 signatures over canonical JSON. The gateway verifies identity, capability chain, policy, trust and risk before any tool executes. Fail closed.</p></div>
+    <div class="feature"><h3>Evidence plane</h3><p>Every material event is appended to a per-organisation hash chain signed by the platform evidence key. Receipts are signed by the gateway key and publicly verifiable.</p></div>
+  </div>
+  <h2 style="margin-top:48px">Core services</h2>
+  <table class="pricing" style="margin-top:16px">
+    <thead><tr><th>Service</th><th>Responsibility</th><th>Data owned</th></tr></thead>
+    <tbody>
+      <tr><td><code>identity</code></td><td>Agent registration, keys, lifecycle, rotation, revocation, challenge-response</td><td>agents, agent_keys, issuers, agent_events</td></tr>
+      <tr><td><code>authz.capabilities</code></td><td>Capability tokens: issue, delegate, verify chains, attenuate, revoke</td><td>capabilities</td></tr>
+      <tr><td><code>authz.policy</code> + <code>engine</code></td><td>Versioned policies, conditions, deny-overrides decision engine, explanations</td><td>policy_sets, policy_versions, decisions</td></tr>
+      <tr><td><code>trust</code></td><td>10-dimensional capability-conditioned trust, epochs, calibration</td><td>trust_scores, trust_events, trust_epochs, trust_predictions</td></tr>
+      <tr><td><code>gateway</code></td><td>Enforcement pipeline, approvals, receipts, replay/rate controls</td><td>approvals, receipts, nonces, agent_sessions</td></tr>
+      <tr><td><code>evidence</code></td><td>Append-only hash-chained ledger, verification, export</td><td>evidence_records</td></tr>
+      <tr><td><code>federation</code></td><td>External issuers, org trust policies, credential verification</td><td>federated_trust</td></tr>
+      <tr><td><code>control</code></td><td>Organisations, users, sessions, API keys, RBAC, audit log</td><td>orgs, users, memberships, sessions, api_keys, audit_log</td></tr>
+      <tr><td><code>billing</code></td><td>Plans, quotas, metering, subscriptions, draft invoices</td><td>subscriptions, usage_records, invoices</td></tr>
+    </tbody>
+  </table>
+  <h2 style="margin-top:48px">Request lifecycle</h2>
+  
+<div class="diagram"><div class="flow">
+  <div class="node"><b>1. Agent request</b>Ed25519-signed, nonce + timestamp</div><div class="arrow">→</div>
+  <div class="node"><b>2. Identity</b>key, status, challenge/session</div><div class="arrow">→</div>
+  <div class="node"><b>3. Authority</b>capability chain, attenuation</div><div class="arrow">→</div>
+  <div class="node"><b>4. Policy</b>versioned, deny-overrides</div><div class="arrow">→</div>
+  <div class="node"><b>5. Trust</b>10 dimensions, evidence-weighted</div><div class="arrow">→</div>
+  <div class="node"><b>6. Risk</b>signals, escalate only</div><div class="arrow">→</div>
+  <div class="node ok"><b>Decision</b>ALLOW / DENY / APPROVAL / REVERIFY / UNKNOWN</div><div class="arrow">→</div>
+  <div class="node"><b>7. Tool</b>mediated execution</div><div class="arrow">→</div>
+  <div class="node ok"><b>8. Receipt + evidence</b>signed, hash-chained</div>
+</div></div>
+  <p style="margin-top:18px" class="narrow">Architecture decisions are recorded in <code>docs/adr/</code>. The database is SQLite for v1 — single file, WAL mode, foreign keys on, per-tenant <code>org_id</code> on every tenant-owned table. PostgreSQL is a planned adapter behind the same repository layer; it is not implemented.</p>
+</div></section>
+
+
+<footer class="site"><div class="container">
+  <div class="cols">
+    <div>
+      <div class="logo"><span class="logo-mark">A</span> AgentPassport</div>
+      <p style="margin-top:12px;max-width:320px">Identity, authorization, runtime enforcement, evidence and trust infrastructure for autonomous AI agents.</p>
+    </div>
+    <div><h4>Product</h4><a href="/product">Product overview</a><a href="/platform">Architecture</a><a href="/security">Security</a><a href="/integrations">Integrations</a><a href="/pricing">Pricing</a></div>
+    <div><h4>Developers</h4><a href="/docs">Documentation</a><a href="/docs#quickstart">Quickstart</a><a href="/docs#gateway">Gateway protocol</a><a href="/docs">API reference</a><a href="/research">Research</a></div>
+    <div><h4>Company</h4><a href="/about">About</a><a href="/enterprise">Enterprise</a><a href="/trust">Trust &amp; transparency</a><a href="/contact">Contact</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></div>
+  </div>
+  <div class="legal"><span>© 2027 AgentPassport. Open-core; see LICENSE in the repository.</span><span>No customer logos, testimonials or certifications are shown because none exist yet.</span></div>
+</div></footer>
+
+</body></html>

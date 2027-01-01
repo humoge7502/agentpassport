@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pricing — AgentPassport</title>
+<meta name="description" content="AgentPassport plans: Community, Developer, Startup, Business, Enterprise.">
+<meta property="og:title" content="Pricing — AgentPassport">
+<meta property="og:description" content="AgentPassport plans: Community, Developer, Startup, Business, Enterprise.">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/site.css">
+</head>
+<body>
+<header class="site"><div class="container">
+  <a class="logo" href="/"><span class="logo-mark">A</span> AgentPassport</a>
+  <nav class="site"><a href="/product" class="">Product</a><a href="/platform" class="">Platform</a><a href="/security" class="">Security</a><a href="/integrations" class="">Integrations</a><a href="/pricing" class="active">Pricing</a><a href="/docs" class="">Docs</a></nav>
+  <div class="header-cta"><a class="btn sm" href="/app">Open console</a><a class="btn primary sm" href="/docs#quickstart">Get started</a></div>
+</div></header>
+
+<section class="hero" style="padding:72px 0 56px"><div class="container narrow">
+  <span class="eyebrow">Pricing</span>
+  <h1>Plans that scale with protected usage, not seat count.</h1>
+  <p class="lead">The platform enforces these plans with real quotas and metering. Payment collection is disabled until merchant credentials exist — plan changes record a draft invoice and never charge a card.</p>
+</div></section>
+<section><div class="container">
+  <div class="plan-cards">
+    <div class="plan-card"><h3>Community</h3><div class="price">$0</div><div class="per">for evaluation and small projects</div><ul><li>3 agents</li><li>10k protected executions / month</li><li>3 members</li><li>10 policies</li><li>30-day evidence retention</li></ul><a class="btn sm" href="/app">Start free</a></div>
+    <div class="plan-card featured"><h3>Developer</h3><div class="price">$49</div><div class="per">per month</div><ul><li>25 agents</li><li>100k protected executions / month</li><li>10 members</li><li>50 policies</li><li>90-day evidence retention</li></ul><a class="btn sm primary" href="/app">Start building</a></div>
+    <div class="plan-card"><h3>Startup</h3><div class="price">$199</div><div class="per">per month</div><ul><li>100 agents</li><li>1M protected executions / month</li><li>25 members</li><li>200 policies</li><li>180-day evidence retention</li></ul><a class="btn sm" href="/app">Choose Startup</a></div>
+    <div class="plan-card"><h3>Business</h3><div class="price">$999</div><div class="per">per month</div><ul><li>1,000 agents</li><li>10M protected executions / month</li><li>100 members</li><li>1,000 policies</li><li>365-day evidence retention</li></ul><a class="btn sm" href="/app">Choose Business</a></div>
+    <div class="plan-card"><h3>Enterprise</h3><div class="price">Custom</div><div class="per">annual contract</div><ul><li>Unlimited agents &amp; executions</li><li>Private deployment</li><li>Bring-your-own issuer keys</li><li>Custom retention</li><li>Support &amp; security review</li></ul><a class="btn sm" href="/contact">Talk to us</a></div>
+  </div>
+  <div class="callout info" style="margin-top:22px">All plans are defined in <code>src/agentpassport/billing.py</code> and enforced server-side. Self-serve plan changes are recorded without collecting payment until a billing provider is configured.</div>
+</div></section>
+
+
+<footer class="site"><div class="container">
+  <div class="cols">
+    <div>
+      <div class="logo"><span class="logo-mark">A</span> AgentPassport</div>
+      <p style="margin-top:12px;max-width:320px">Identity, authorization, runtime enforcement, evidence and trust infrastructure for autonomous AI agents.</p>
+    </div>
+    <div><h4>Product</h4><a href="/product">Product overview</a><a href="/platform">Architecture</a><a href="/security">Security</a><a href="/integrations">Integrations</a><a href="/pricing">Pricing</a></div>
+    <div><h4>Developers</h4><a href="/docs">Documentation</a><a href="/docs#quickstart">Quickstart</a><a href="/docs#gateway">Gateway protocol</a><a href="/docs">API reference</a><a href="/research">Research</a></div>
+    <div><h4>Company</h4><a href="/about">About</a><a href="/enterprise">Enterprise</a><a href="/trust">Trust &amp; transparency</a><a href="/contact">Contact</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></div>
+  </div>
+  <div class="legal"><span>© 2027 AgentPassport. Open-core; see LICENSE in the repository.</span><span>No customer logos, testimonials or certifications are shown because none exist yet.</span></div>
+</div></footer>
+
+</body></html>

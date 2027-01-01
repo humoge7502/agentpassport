@@ -53,7 +53,7 @@ class EvidenceLedger:
         if isinstance(actor, tuple):
             actor = ":".join(str(a) for a in actor)
         elif hasattr(actor, "actor_type"):
-            actor = f"{actor.actor_type}:{actor.actor_id}"
+            actor = f"{getattr(actor, 'actor_type', '')}:{getattr(actor, 'actor_id', '')}"
         elif not isinstance(actor, str):
             actor = str(actor)
         subject = str(subject or "")

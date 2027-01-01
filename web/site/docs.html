@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Documentation — AgentPassport</title>
+<meta name="description" content="AgentPassport quickstart, gateway protocol, SDKs and error codes.">
+<meta property="og:title" content="Documentation — AgentPassport">
+<meta property="og:description" content="AgentPassport quickstart, gateway protocol, SDKs and error codes.">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/site.css">
+</head>
+<body>
+<header class="site"><div class="container">
+  <a class="logo" href="/"><span class="logo-mark">A</span> AgentPassport</a>
+  <nav class="site"><a href="/product" class="">Product</a><a href="/platform" class="">Platform</a><a href="/security" class="">Security</a><a href="/integrations" class="">Integrations</a><a href="/pricing" class="">Pricing</a><a href="/docs" class="active">Docs</a></nav>
+  <div class="header-cta"><a class="btn sm" href="/app">Open console</a><a class="btn primary sm" href="/docs#quickstart">Get started</a></div>
+</div></header>
+
+<section class="hero" style="padding:64px 0 40px"><div class="container narrow">
+  <span class="eyebrow">Documentation</span>
+  <h1>From zero to a protected agent execution in five minutes.</h1>
+  <p class="lead">Everything below runs against the local server. The OpenAPI reference is served at <code>/docs</code> on your deployment.</p>
+</div></section>
+<section><div class="container narrow">
+  <div class="doc-nav"><a href="#quickstart">Quickstart</a><a href="#signing">Request signing</a><a href="#gateway">Gateway protocol</a><a href="#sdk">Python SDK</a><a href="#ts">TypeScript SDK</a><a href="#mcp">MCP proxy</a><a href="#delegation">Delegation</a><a href="#approvals">Approvals</a><a href="#evidence">Evidence &amp; receipts</a><a href="#errors">Error codes</a></div>
+
+  <div class="doc-section" id="quickstart"><h2>Quickstart</h2>
+    <pre><code>uv sync
+uv run uvicorn agentpassport.api.app:create_app --factory --port 8000
+# console: http://127.0.0.1:8000/app   API reference: http://127.0.0.1:8000/docs</code></pre>
+    <p>Create an organisation (returns a session token), register a tool, register an agent, grant it a capability and an allow policy:</p>
+<pre><code>TOKEN=$(curl -s localhost:8000/api/v1/auth/register -H 'content-type: application/json' \
+  -d '{"org_name":"Acme","email":"owner@acme.test","password":"correct-horse-battery","name":"Owner"}' \
+  | python -c 'import sys,json; print(json.load(sys.stdin)["session_token"])')
+
+curl -s localhost:8000/api/v1/tools -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
+  -d '{"name":"payments.charge","handler_type":"builtin"}'
+
+AGENT=$(curl -s localhost:8000/api/v1/agents -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
+  -d '{"name":"Procurement Agent","framework":"langgraph","model":"gpt-6"}')
+# AGENT contains credentials.agent_id / key_id / private_key (private_key shown once)
+
+curl -s localhost:8000/api/v1/policies -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' -d '{
+  "name":"allow-payments","definition":{"effect":"ALLOW","actions":["payments.*"],"resources":["tool:payments.*"],
+  "conditions":{"environments":["production"],"amount_lt":"1000"},"reason_code":"POLICY_ALLOW_PAYMENTS"}'
+# then POST /api/v1/capabilities with subject_agent_id, actions, resources, constraints</code></pre>
+    <p>With the Python SDK the whole flow is five calls (see <a href="#sdk">Python SDK</a>). The runnable end-to-end script is <code>examples/quickstart/quickstart.py</code>.</p>
+  </div>
+
+  <div class="doc-section" id="signing"><h2>Request signing</h2>
+    <p>Every gateway request is signed with the agent's Ed25519 key over a domain-separated, canonical JSON payload:</p>
+<pre><code>message = b"agentpassport-request-v1\n" + canonical_json({
+  "agent_id": "...", "key_id": "...", "timestamp": "2027-01-01T12:00:00.000Z",
+  "nonce": "&lt;unique per request&gt;", "action": "payments.charge", "resource": "tool:payments.charge",
+  "params": {...}, "amount": "42.00", "currency": "USD", "purpose": "invoice",
+  "environment": "production", "approval_id": null, "capability_id": null
+})
+signature = base64url(ed25519_sign(private_key, message))</code></pre>
+    <p>Canonical JSON: sorted keys, compact separators (<code>,</code> and <code>:</code>), UTF-8, all 13 fields always present (null when unused), no floating-point numbers — send amounts as decimal strings. Timestamps must be within ±300 s; nonces are single-use.</p>
+    <p>Alternatively authenticate with a short-lived token: <code>POST /v1/gateway/challenge</code> → sign <code>"agentpassport-auth-v1\n{nonce}\n{agent_id}"</code> → <code>POST /v1/gateway/authenticate</code> → use <code>agent_token</code> instead of <code>signature</code>. Tokens expire in 300 s and still require fresh nonces.</p>
+  </div>
+
+  <div class="doc-section" id="gateway"><h2>Gateway protocol</h2>
+    <table class="pricing"><thead><tr><th>Status</th><th>Meaning</th><th>Body highlights</th></tr></thead><tbody>
+      <tr><td>200</td><td>ALLOW — tool executed</td><td><code>receipt</code> (signed), <code>result</code>, <code>decision</code></td></tr>
+      <tr><td>202</td><td>HUMAN_APPROVAL — approval requested</td><td><code>approval.id</code>, <code>approval.expires_at</code></td></tr>
+      <tr><td>401</td><td>Authentication failed (not attributed to agent)</td><td><code>error.code</code></td></tr>
+      <tr><td>403</td><td>DENY or UNKNOWN (fail-closed)</td><td><code>decision.reason_codes</code>, <code>decision.explanation</code></td></tr>
+      <tr><td>409</td><td>REVERIFY — epoch requires reverification</td><td><code>status: "reverify_required"</code></td></tr>
+      <tr><td>429</td><td>Rate limited</td><td><code>error.code: RATE_LIMITED</code></td></tr>
+      <tr><td>402</td><td>Plan quota exceeded</td><td><code>error.code: EXECUTION_QUOTA_EXCEEDED</code></td></tr>
+    </tbody></table>
+    <p style="margin-top:14px">Public, stateless receipt verification: <code>POST /v1/gateway/receipts/verify</code> with <code>{"receipt": {...}}</code>.</p>
+  </div>
+
+  <div class="doc-section" id="sdk"><h2>Python SDK</h2>
+<pre><code>from agentpassport_sdk import AgentPassportClient
+
+client = AgentPassportClient("http://127.0.0.1:8000").register_org(
+    org_name="Acme", email="owner@acme.test", password="correct-horse-battery", name="Owner")
+client.create_tool("payments.charge")
+agent = client.register_agent(name="Procurement Agent", framework="langgraph", model="gpt-6")
+client.create_policy("allow-payments", effect="ALLOW", actions=["payments.*"], resources=["tool:payments.*"],
+                     conditions={"environments": ["production"], "amount_lt": "1000"},
+                     reason_code="POLICY_ALLOW_PAYMENTS")
+client.issue_capability(agent.agent_id, actions=["payments.charge"], resources=["tool:payments.charge"],
+                        constraints={"max_amount": "500.00", "currency": "USD", "environments": ["production"]})
+
+result = client.execute(agent.credentials, action="payments.charge", resource="tool:payments.charge",
+                        params={"amount": "42.00"}, amount="42.00", currency="USD",
+                        purpose="invoice", environment="production")
+assert result.allowed and result.receipt["outcome"] == "succeeded"
+assert client.verify_receipt(result.receipt)["valid"] is True
+
+client.revoke_agent(agent.agent_id, reason="done")
+denied = client.execute(agent.credentials, action="payments.charge", resource="tool:payments.charge",
+                        params={"amount": "1.00"}, amount="1.00", currency="USD")
+assert denied.status_code == 403</code></pre>
+  </div>
+
+  <div class="doc-section" id="ts"><h2>TypeScript SDK</h2>
+<pre><code>import { AgentPassportClient } from "./sdk/typescript/src/index.js";
+
+const client = await AgentPassportClient.registerOrg("http://127.0.0.1:8000", {
+  orgName: "Acme", email: "owner@acme.test", password: "correct-horse-battery", name: "Owner" });
+await client.createTool("payments.charge");
+const agent = await client.registerAgent({ name: "Procurement Agent", framework: "langgraph" });
+await client.createPolicy("allow-payments", { effect: "ALLOW", actions: ["payments.*"], resources: ["tool:payments.*"],
+  conditions: { environments: ["production"], amount_lt: "1000" }, reason_code: "POLICY_ALLOW_PAYMENTS" });
+await client.issueCapability(agent.agent_id, ["payments.charge"], ["tool:payments.charge"],
+  { max_amount: "500.00", currency: "USD", environments: ["production"] });
+
+const result = await client.execute(agent.credentials, {
+  action: "payments.charge", resource: "tool:payments.charge", params: { amount: "42.00" },
+  amount: "42.00", currency: "USD", purpose: "invoice", environment: "production" });
+console.log(result.status, result.data.decision?.decision, result.data.receipt?.outcome);</code></pre>
+  </div>
+
+  <div class="doc-section" id="mcp"><h2>MCP proxy</h2>
+    <p><code>integrations/mcp/mcp_proxy.py</code> is a stdio MCP server that wraps a downstream MCP server: <code>tools/list</code> only exposes tools covered by the agent's capabilities, and every <code>tools/call</code> is executed through the gateway with a signed request, returning the receipt alongside the tool result. Denied calls return a JSON-RPC error with the decision's reason codes.</p>
+<pre><code>python integrations/mcp/mcp_proxy.py \
+  --gateway http://127.0.0.1:8000 --agent-id agt_... --key-id key_... --private-key ./agent.key \
+  --downstream "python my_mcp_server.py"</code></pre>
+  </div>
+
+  <div class="doc-section" id="delegation"><h2>Delegation</h2>
+    <p>Agent A delegates part of its authority to agent B by signing a child capability token whose scope is a subset of the parent. Submit it with <code>POST /v1/gateway/delegate</code>:</p>
+    <pre><code>{"token": "apcap.&lt;payload&gt;.&lt;signature&gt;"}</code></pre>
+    <p>The server rejects any child that widens actions/resources, weakens constraints, extends expiry, exceeds max delegation depth, is signed by a key not registered to the delegator, or targets an agent outside the organisation. A successful delegation opens a new trust epoch for the subject agent, which must be reverified before it executes. Revoking a parent capability cascades to all descendants.</p>
+  </div>
+
+  <div class="doc-section" id="approvals"><h2>Approvals</h2>
+    <p>When the decision is <code>HUMAN_APPROVAL</code> the gateway returns <code>202</code> with an approval id bound to a hash of action, resource, params, amount, currency, purpose and environment. An approver calls <code>POST /api/v1/approvals/{id}/decide</code> with <code>{"decision":"approved","reason":"..."}</code>. The agent resends the identical request (new nonce and timestamp) with <code>approval_id</code>; the approval is consumed and cannot be reused or applied to a different request. An explicit DENY policy still overrides any approval.</p>
+  </div>
+
+  <div class="doc-section" id="evidence"><h2>Evidence &amp; receipts</h2>
+    <p>Each organisation has an independent hash chain. <code>GET /api/v1/evidence/verify</code> recomputes every record hash, payload hash and signature. Records carry a provenance class: <code>agent_reported</code>, <code>platform_observed</code>, <code>tool_confirmed</code>, <code>independently_verified</code>. <code>GET /api/v1/evidence/export</code> returns the full bundle. Receipts contain request/result hashes, decision id, outcome and signatures — never raw sensitive payloads.</p>
+  </div>
+
+  <div class="doc-section" id="errors"><h2>Error codes</h2>
+    <table class="pricing"><thead><tr><th>Code</th><th>Meaning</th></tr></thead><tbody>
+      <tr><td><code>CAPABILITY_ACTION_NOT_PERMITTED</code></td><td>Action not covered by any capability</td></tr>
+      <tr><td><code>CAPABILITY_AMOUNT_EXCEEDED</code></td><td>Amount above the capability limit</td></tr>
+      <tr><td><code>CAPABILITY_AMOUNT_REQUIRED</code></td><td>Capability has a limit but request has no amount</td></tr>
+      <tr><td><code>DELEGATION_ACTION_EXPANSION</code></td><td>Delegated child widens actions</td></tr>
+      <tr><td><code>DELEGATION_RESOURCE_EXPANSION</code></td><td>Delegated child widens resources</td></tr>
+      <tr><td><code>DELEGATION_CONSTRAINT_WEAKENING</code></td><td>Delegated child weakens amount/purpose/environment constraints</td></tr>
+      <tr><td><code>DELEGATION_EXPIRY_EXCEEDS_PARENT</code></td><td>Delegated child outlives its parent</td></tr>
+      <tr><td><code>DELEGATION_DEPTH_EXCEEDED</code></td><td>Max delegation depth reached</td></tr>
+      <tr><td><code>REPLAY_DETECTED</code></td><td>Nonce already used</td></tr>
+      <tr><td><code>TRUST_EPOCH_REVERIFICATION_REQUIRED</code></td><td>Material change requires reverification</td></tr>
+      <tr><td><code>APPROVAL_INVALID</code></td><td>Approval missing, wrong request, expired or consumed</td></tr>
+      <tr><td><code>POLICY_DENY_*</code></td><td>Explicit deny policy matched</td></tr>
+    </tbody></table>
+  </div>
+</div></section>
+
+
+<footer class="site"><div class="container">
+  <div class="cols">
+    <div>
+      <div class="logo"><span class="logo-mark">A</span> AgentPassport</div>
+      <p style="margin-top:12px;max-width:320px">Identity, authorization, runtime enforcement, evidence and trust infrastructure for autonomous AI agents.</p>
+    </div>
+    <div><h4>Product</h4><a href="/product">Product overview</a><a href="/platform">Architecture</a><a href="/security">Security</a><a href="/integrations">Integrations</a><a href="/pricing">Pricing</a></div>
+    <div><h4>Developers</h4><a href="/docs">Documentation</a><a href="/docs#quickstart">Quickstart</a><a href="/docs#gateway">Gateway protocol</a><a href="/docs">API reference</a><a href="/research">Research</a></div>
+    <div><h4>Company</h4><a href="/about">About</a><a href="/enterprise">Enterprise</a><a href="/trust">Trust &amp; transparency</a><a href="/contact">Contact</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></div>
+  </div>
+  <div class="legal"><span>© 2027 AgentPassport. Open-core; see LICENSE in the repository.</span><span>No customer logos, testimonials or certifications are shown because none exist yet.</span></div>
+</div></footer>
+
+</body></html>

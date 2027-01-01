@@ -266,7 +266,7 @@ class ControlService:
         with self.db.transaction() as conn:
             conn.execute("UPDATE sessions SET revoked_at = ? WHERE token_hash = ?", (iso(), hash_token(token)))
 
-    def switch_org(self, token: str, org_id: str) -> dict[str, Any]:
+    def switch_org(self, token: str, org_id: str) -> AuthContext:
         with self.db.transaction() as conn:
             s = conn.execute(
                 "SELECT * FROM sessions WHERE token_hash = ? AND revoked_at IS NULL", (hash_token(token),)

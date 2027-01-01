@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgentPassport — agent identity, authorization and runtime enforcement</title>
+<meta name="description" content="Cryptographic agent identity, delegable capabilities, fail-closed runtime enforcement, verifiable evidence and multidimensional trust for autonomous AI agents.">
+<meta property="og:title" content="AgentPassport — agent identity, authorization and runtime enforcement">
+<meta property="og:description" content="Cryptographic agent identity, delegable capabilities, fail-closed runtime enforcement, verifiable evidence and multidimensional trust for autonomous AI agents.">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/site.css">
+</head>
+<body>
+<header class="site"><div class="container">
+  <a class="logo" href="/"><span class="logo-mark">A</span> AgentPassport</a>
+  <nav class="site"><a href="/product" class="active">Product</a><a href="/platform" class="">Platform</a><a href="/security" class="">Security</a><a href="/integrations" class="">Integrations</a><a href="/pricing" class="">Pricing</a><a href="/docs" class="">Docs</a></nav>
+  <div class="header-cta"><a class="btn sm" href="/app">Open console</a><a class="btn primary sm" href="/docs#quickstart">Get started</a></div>
+</div></header>
+
+<section class="hero"><div class="container"><div class="hero-grid">
+  <div>
+    <span class="eyebrow">Agent Trust &amp; Authorization Infrastructure</span>
+    <h1>Identity is not enough for autonomous agents. Authority is.</h1>
+    <p class="lead">AgentPassport gives every AI agent a cryptographic identity, a narrowly scoped and delegable capability, a fail-closed enforcement gateway and a verifying evidence trail — so you can prove who acted, under what authority, and what happened.</p>
+    <div class="actions"><a class="btn primary big" href="/docs#quickstart">Start building</a><a class="btn big" href="/app">Open the console</a></div>
+    <p class="footnote">Runs locally in minutes: Python platform, FastAPI, SQLite, Ed25519. No paid services required.</p>
+  </div>
+  <div class="terminal"><div class="terminal-bar"><i></i><i></i><i></i><span>agentpassport · gateway</span></div>
+<pre><code>POST /v1/gateway/execute
+{ "agent_id": "agt_7f3k…", "action": "payments.charge",
+  "resource": "tool:payments.charge", "amount": "42.00",
+  "currency": "USD", "purpose": "invoice", "environment": "production",
+  "nonce": "9c1e…", "signature": "ed25519:…" }
+
+→ 200 ALLOW  [POLICY_ALLOW_PAYMENTS]
+  receipt: rcp_…  outcome: succeeded  result_hash: 5be2…
+  evidence: execution.completed (tool_confirmed) #47</code></pre></div>
+</div></div></section>
+
+<section><div class="container">
+  <div class="kicker">Why identity alone fails</div>
+  <h2>An agent with a credential is a shared secret with a to-do list.</h2>
+  <p class="narrow">API keys, service accounts and OAuth tokens were designed for deterministic software. Autonomous agents plan, delegate, call tools and change behaviour with every model update. A credential tells you <em>who</em> is calling — not what they may do, on whose authority, for how long, or what they actually did.</p>
+  <div class="grid-3" style="margin-top:28px">
+    <div class="feature"><div class="num">01</div><h3>Credentials are all-or-nothing</h3><p>An API key cannot express “this agent may charge up to $500, only in production, only for invoices, and not after a model change”. AgentPassport capabilities can.</p></div>
+    <div class="feature"><div class="num">02</div><h3>Delegation is unbounded</h3><p>Agents hand work to other agents. Without signed, attenuating delegation tokens there is no way to prevent scope expansion or prove who authorised whom.</p></div>
+    <div class="feature"><div class="num">03</div><h3>There is no evidence</h3><p>Logs are mutable text. When an agent does something unexpected you need signed execution receipts and a hash-chained ledger that detects tampering.</p></div>
+    <div class="feature"><div class="num">04</div><h3>Trust is opaque</h3><p>A single reputation score hides what it is based on. AgentPassport separates ten dimensions, weights them by evidence class and shows the provenance behind every value.</p></div>
+    <div class="feature"><div class="num">05</div><h3>Behaviour drifts silently</h3><p>Models, prompts, tools and keys change. Trust epochs reopen after material changes and require explicit reverification — no silent trust transfer.</p></div>
+    <div class="feature"><div class="num">06</div><h3>Failures fail open</h3><p>When the policy service is unreachable, a naive gateway allows the call. AgentPassport is fail-closed by default: UNKNOWN never silently becomes ALLOW.</p></div>
+  </div>
+</div></section>
+
+<section class="alt"><div class="container">
+  <div class="kicker">Runtime enforcement</div>
+  <h2>One gateway in front of every protected action.</h2>
+  <p class="narrow">The gateway authenticates the agent, validates its delegation chain, evaluates organisation policy and contextual trust, escalates to human approval when required, mediates the tool call, and writes a signed receipt into an append-only evidence ledger.</p>
+  
+<div class="diagram"><div class="flow">
+  <div class="node"><b>1. Agent request</b>Ed25519-signed, nonce + timestamp</div><div class="arrow">→</div>
+  <div class="node"><b>2. Identity</b>key, status, challenge/session</div><div class="arrow">→</div>
+  <div class="node"><b>3. Authority</b>capability chain, attenuation</div><div class="arrow">→</div>
+  <div class="node"><b>4. Policy</b>versioned, deny-overrides</div><div class="arrow">→</div>
+  <div class="node"><b>5. Trust</b>10 dimensions, evidence-weighted</div><div class="arrow">→</div>
+  <div class="node"><b>6. Risk</b>signals, escalate only</div><div class="arrow">→</div>
+  <div class="node ok"><b>Decision</b>ALLOW / DENY / APPROVAL / REVERIFY / UNKNOWN</div><div class="arrow">→</div>
+  <div class="node"><b>7. Tool</b>mediated execution</div><div class="arrow">→</div>
+  <div class="node ok"><b>8. Receipt + evidence</b>signed, hash-chained</div>
+</div></div>
+  <div class="pill-row"><span class="pill">Ed25519 request signing</span><span class="pill">Nonce replay protection</span><span class="pill">Rate limits &amp; quotas</span><span class="pill">Explicit deny overrides</span><span class="pill">Human approval queue</span><span class="pill">Short-lived agent sessions</span><span class="pill">SSRF-safe tool mediation</span><span class="pill">Verifiable receipts</span></div>
+</div></section>
+
+<section><div class="container">
+  <div class="kicker">What is different</div>
+  <h2>Built around authority, evidence and time — not a directory listing.</h2>
+  <div class="grid-2" style="margin-top:26px">
+    <div class="feature"><h3>Capability attenuation you can prove</h3><p>Delegated capabilities can only narrow scope: actions, resources, amount caps, purposes, environments, expiry and delegation depth are checked cryptographically at every hop. Revoking a parent cascades.</p></div>
+    <div class="feature"><h3>Trust that explains itself</h3><p>Ten dimensions with meaning, methodology, evidence references, confidence and time decay. Capability-conditioned: payments reliability is measured for payments. Calibration (Brier score, ECE) is computed from real observed outcomes.</p></div>
+    <div class="feature"><h3>Evidence classes, not just signatures</h3><p>A valid signature proves provenance, never truth. Records are classified agent-reported, platform-observed, tool-confirmed or independently verified, and weighted accordingly.</p></div>
+    <div class="feature"><h3>Federation with explicit anchors</h3><p>Organisations decide which external issuers to trust and for what purpose. Unknown issuers are rejected outright; they never influence a security decision.</p></div>
+  </div>
+</div></section>
+
+<section class="alt"><div class="container">
+  <div class="kicker">Who it is for</div>
+  <h2>Teams putting autonomous agents in front of real systems.</h2>
+  <div class="grid-4" style="margin-top:24px">
+    <div class="feature"><h3>Platform teams</h3><p>Protecting internal APIs and MCP tools that agents now call.</p></div>
+    <div class="feature"><h3>Security teams</h3><p>Enforcing least authority, revoking instantly, proving what happened.</p></div>
+    <div class="feature"><h3>AI engineers</h3><p>Adopting with a Python or TypeScript SDK — five calls to first protected execution.</p></div>
+    <div class="feature"><h3>Enterprises</h3><p>Multi-tenant control, RBAC, audit trails and evidence exports for review.</p></div>
+  </div>
+  <div class="actions" style="margin-top:26px"><a class="btn primary" href="/docs#quickstart">Read the quickstart</a><a class="btn" href="/enterprise">Evaluate for enterprise</a></div>
+</div></section>
+
+
+<footer class="site"><div class="container">
+  <div class="cols">
+    <div>
+      <div class="logo"><span class="logo-mark">A</span> AgentPassport</div>
+      <p style="margin-top:12px;max-width:320px">Identity, authorization, runtime enforcement, evidence and trust infrastructure for autonomous AI agents.</p>
+    </div>
+    <div><h4>Product</h4><a href="/product">Product overview</a><a href="/platform">Architecture</a><a href="/security">Security</a><a href="/integrations">Integrations</a><a href="/pricing">Pricing</a></div>
+    <div><h4>Developers</h4><a href="/docs">Documentation</a><a href="/docs#quickstart">Quickstart</a><a href="/docs#gateway">Gateway protocol</a><a href="/docs">API reference</a><a href="/research">Research</a></div>
+    <div><h4>Company</h4><a href="/about">About</a><a href="/enterprise">Enterprise</a><a href="/trust">Trust &amp; transparency</a><a href="/contact">Contact</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></div>
+  </div>
+  <div class="legal"><span>© 2027 AgentPassport. Open-core; see LICENSE in the repository.</span><span>No customer logos, testimonials or certifications are shown because none exist yet.</span></div>
+</div></footer>
+
+</body></html>

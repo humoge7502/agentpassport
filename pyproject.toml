@@ -9,7 +9,14 @@ dependencies = [
   "pydantic>=2.8",
   "cryptography>=43",
   "python-multipart>=0.0.9",
+  "agentpassport-sdk",
 ]
+
+[tool.uv.workspace]
+members = ["sdk/python"]
+
+[tool.uv.sources]
+agentpassport-sdk = { workspace = true }
 
 [dependency-groups]
 dev = [

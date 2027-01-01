@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Integrations — AgentPassport</title>
+<meta name="description" content="Python SDK, TypeScript SDK, MCP proxy, HTTP gateway and framework adapters.">
+<meta property="og:title" content="Integrations — AgentPassport">
+<meta property="og:description" content="Python SDK, TypeScript SDK, MCP proxy, HTTP gateway and framework adapters.">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/site.css">
+</head>
+<body>
+<header class="site"><div class="container">
+  <a class="logo" href="/"><span class="logo-mark">A</span> AgentPassport</a>
+  <nav class="site"><a href="/product" class="">Product</a><a href="/platform" class="">Platform</a><a href="/security" class="">Security</a><a href="/integrations" class="active">Integrations</a><a href="/pricing" class="">Pricing</a><a href="/docs" class="">Docs</a></nav>
+  <div class="header-cta"><a class="btn sm" href="/app">Open console</a><a class="btn primary sm" href="/docs#quickstart">Get started</a></div>
+</div></header>
+
+<section class="hero" style="padding:72px 0 56px"><div class="container narrow">
+  <span class="eyebrow">Integrations</span>
+  <h1>Bring your agent framework. Keep your tools protected.</h1>
+  <p class="lead">Every integration in this repository is implemented against the real gateway and covered by tests. Anything not listed is not claimed.</p>
+</div></section>
+<section><div class="container">
+  <div class="grid-3">
+    <div class="feature"><h3>Python SDK</h3><p><code>agentpassport_sdk</code> — console operations, agent request signing, delegation, receipt verification. Tested against a live gateway.</p></div>
+    <div class="feature"><h3>TypeScript SDK</h3><p>Zero-dependency Node SDK using <code>node:crypto</code> Ed25519 and <code>fetch</code>; same signed-request format. Tested with <code>node --test</code> against the live server.</p></div>
+    <div class="feature"><h3>MCP tool proxy</h3><p>A stdio MCP server that mediates every <code>tools/call</code> through the gateway: tools/list is filtered to capabilities, calls execute with receipts, denials return structured errors.</p></div>
+    <div class="feature"><h3>Standard HTTP APIs</h3><p>Any language can sign requests with Ed25519 over the documented canonical payload and call <code>/v1/gateway/execute</code>.</p></div>
+    <div class="feature"><h3>Framework adapters</h3><p>Thin, honest adapters and examples for LangGraph, CrewAI, the OpenAI Agents SDK and Google ADK tool invocation patterns — each is a gateway client call, documented with limitations.</p></div>
+    <div class="feature"><h3>A2A-style verification</h3><p>Verify remote agents' issuer-signed credentials against your federation trust anchors, with provenance recorded as independently verified evidence.</p></div>
+  </div>
+</div></section>
+
+
+<footer class="site"><div class="container">
+  <div class="cols">
+    <div>
+      <div class="logo"><span class="logo-mark">A</span> AgentPassport</div>
+      <p style="margin-top:12px;max-width:320px">Identity, authorization, runtime enforcement, evidence and trust infrastructure for autonomous AI agents.</p>
+    </div>
+    <div><h4>Product</h4><a href="/product">Product overview</a><a href="/platform">Architecture</a><a href="/security">Security</a><a href="/integrations">Integrations</a><a href="/pricing">Pricing</a></div>
+    <div><h4>Developers</h4><a href="/docs">Documentation</a><a href="/docs#quickstart">Quickstart</a><a href="/docs#gateway">Gateway protocol</a><a href="/docs">API reference</a><a href="/research">Research</a></div>
+    <div><h4>Company</h4><a href="/about">About</a><a href="/enterprise">Enterprise</a><a href="/trust">Trust &amp; transparency</a><a href="/contact">Contact</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></div>
+  </div>
+  <div class="legal"><span>© 2027 AgentPassport. Open-core; see LICENSE in the repository.</span><span>No customer logos, testimonials or certifications are shown because none exist yet.</span></div>
+</div></footer>
+
+</body></html>

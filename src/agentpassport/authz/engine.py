@@ -63,11 +63,13 @@ class DecisionEngine:
         amount = _d(ctx.get("amount"))
         if cond.get("amount_gte") is not None:
             observed["amount"] = ctx.get("amount")
-            if amount is None or amount < _d(cond["amount_gte"]):
+            gte = _d(cond["amount_gte"])
+            if amount is None or gte is None or amount < gte:
                 failed.append("amount_gte")
         if cond.get("amount_lt") is not None:
             observed["amount"] = ctx.get("amount")
-            if amount is None or amount >= _d(cond["amount_lt"]):
+            lt = _d(cond["amount_lt"])
+            if amount is None or lt is None or amount >= lt:
                 failed.append("amount_lt")
         if cond.get("trust"):
             observed["trust"] = {}

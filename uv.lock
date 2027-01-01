@@ -3,9 +3,15 @@ revision = 5
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.15' and platform_python_implementation != 'PyPy'",
-    "python_full_version < '3.15' and platform_python_implementation != 'PyPy'",
     "python_full_version >= '3.15' and platform_python_implementation == 'PyPy'",
+    "python_full_version < '3.15' and platform_python_implementation != 'PyPy'",
     "python_full_version < '3.15' and platform_python_implementation == 'PyPy'",
+]
+
+[manifest]
+members = [
+    "agentpassport",
+    "agentpassport-sdk",
 ]
 
 [[package]]
@@ -13,6 +19,7 @@ name = "agentpassport"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "agentpassport-sdk" },
     { name = "cryptography" },
     { name = "fastapi" },
     { name = "pydantic" },
@@ -31,6 +38,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "agentpassport-sdk", editable = "sdk/python" },
     { name = "cryptography", specifier = ">=43" },
     { name = "fastapi", specifier = ">=0.115" },
     { name = "pydantic", specifier = ">=2.8" },
@@ -45,6 +53,21 @@ dev = [
     { name = "pytest", specifier = ">=8" },
     { name = "pytest-cov", specifier = ">=5" },
     { name = "ruff", specifier = ">=0.6" },
+]
+
+[[package]]
+name = "agentpassport-sdk"
+version = "0.1.0"
+source = { editable = "sdk/python" }
+dependencies = [
+    { name = "cryptography" },
+    { name = "httpx" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "cryptography", specifier = ">=43" },
+    { name = "httpx", specifier = ">=0.27" },
 ]
 
 [[package]]

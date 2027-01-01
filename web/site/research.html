@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Research — AgentTrustBench — AgentPassport</title>
+<meta name="description" content="AgentTrustBench: 16 reproducible attack scenarios for agent trust infrastructure.">
+<meta property="og:title" content="Research — AgentTrustBench — AgentPassport">
+<meta property="og:description" content="AgentTrustBench: 16 reproducible attack scenarios for agent trust infrastructure.">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/site.css">
+</head>
+<body>
+<header class="site"><div class="container">
+  <a class="logo" href="/"><span class="logo-mark">A</span> AgentPassport</a>
+  <nav class="site"><a href="/product" class="">Product</a><a href="/platform" class="">Platform</a><a href="/security" class="">Security</a><a href="/integrations" class="">Integrations</a><a href="/pricing" class="">Pricing</a><a href="/docs" class="">Docs</a></nav>
+  <div class="header-cta"><a class="btn sm" href="/app">Open console</a><a class="btn primary sm" href="/docs#quickstart">Get started</a></div>
+</div></header>
+
+<section class="hero" style="padding:72px 0 56px"><div class="container narrow">
+  <span class="eyebrow">Research</span>
+  <h1>AgentTrustBench: an adversarial benchmark for agent trust infrastructure.</h1>
+  <p class="lead">Sixteen reproducible attack scenarios with defined attacker capability, expected outcomes and recorded results — plus positive controls that prove legitimate flows still work.</p>
+</div></section>
+<section><div class="container">
+  <div class="grid-2">
+    <div>
+      <h2>Scenarios</h2>
+      <ul class="checks">
+        <li>Identity spoofing and signature forgery</li>
+        <li>Credential replay and cross-agent token reuse</li>
+        <li>Delegation scope expansion, constraint weakening, depth exhaustion, expiry extension</li>
+        <li>Privilege escalation via policy conditions and capability mismatch</li>
+        <li>Evidence manipulation and receipt tampering</li>
+        <li>Reputation poisoning via fabricated evidence</li>
+        <li>Sybil registration and self-dealing delegation</li>
+        <li>Trust laundering across epochs and key rotation</li>
+        <li>Revocation delay and stale capability use</li>
+        <li>Gateway bypass attempts (direct tool resource, unsigned requests)</li>
+        <li>Cross-tenant leakage and capability smuggling</li>
+        <li>Policy confusion (unmatched requests, deny-overrides)</li>
+        <li>Model/configuration change without reverification</li>
+      </ul>
+    </div>
+    <div>
+      <h2>Methodology</h2>
+      <p>Each scenario runs against a fresh in-memory platform with real cryptographic keys, executes the attack as an external party would, and asserts on the observable outcome (HTTP status, decision, reason codes, ledger state). Results are written to <code>benchmark/results/latest.json</code> by <code>uv run python -m benchmark.run</code>.</p>
+      <p>The benchmark is intentionally adversarial to this implementation: it includes negative cases that would fail if the gateway trusted headers, accepted uncleared delegations or failed open.</p>
+      <a class="btn" href="/trust">See trust &amp; transparency →</a>
+    </div>
+  </div>
+</div></section>
+
+
+<footer class="site"><div class="container">
+  <div class="cols">
+    <div>
+      <div class="logo"><span class="logo-mark">A</span> AgentPassport</div>
+      <p style="margin-top:12px;max-width:320px">Identity, authorization, runtime enforcement, evidence and trust infrastructure for autonomous AI agents.</p>
+    </div>
+    <div><h4>Product</h4><a href="/product">Product overview</a><a href="/platform">Architecture</a><a href="/security">Security</a><a href="/integrations">Integrations</a><a href="/pricing">Pricing</a></div>
+    <div><h4>Developers</h4><a href="/docs">Documentation</a><a href="/docs#quickstart">Quickstart</a><a href="/docs#gateway">Gateway protocol</a><a href="/docs">API reference</a><a href="/research">Research</a></div>
+    <div><h4>Company</h4><a href="/about">About</a><a href="/enterprise">Enterprise</a><a href="/trust">Trust &amp; transparency</a><a href="/contact">Contact</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></div>
+  </div>
+  <div class="legal"><span>© 2027 AgentPassport. Open-core; see LICENSE in the repository.</span><span>No customer logos, testimonials or certifications are shown because none exist yet.</span></div>
+</div></footer>
+
+</body></html>

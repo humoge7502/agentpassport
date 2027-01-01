@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Product — AgentPassport</title>
+<meta name="description" content="AgentPassport product capabilities: identity, capabilities, policy, gateway, evidence and trust.">
+<meta property="og:title" content="Product — AgentPassport">
+<meta property="og:description" content="AgentPassport product capabilities: identity, capabilities, policy, gateway, evidence and trust.">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/site.css">
+</head>
+<body>
+<header class="site"><div class="container">
+  <a class="logo" href="/"><span class="logo-mark">A</span> AgentPassport</a>
+  <nav class="site"><a href="/product" class="active">Product</a><a href="/platform" class="">Platform</a><a href="/security" class="">Security</a><a href="/integrations" class="">Integrations</a><a href="/pricing" class="">Pricing</a><a href="/docs" class="">Docs</a></nav>
+  <div class="header-cta"><a class="btn sm" href="/app">Open console</a><a class="btn primary sm" href="/docs#quickstart">Get started</a></div>
+</div></header>
+
+<section class="hero" style="padding:72px 0 56px"><div class="container narrow">
+  <span class="eyebrow">Product</span>
+  <h1>Agent identity, capability authorization and runtime enforcement.</h1>
+  <p class="lead">Five capabilities that work together. Each one is implemented in this repository and covered by tests; none is a mock-up.</p>
+</div></section>
+<section><div class="container">
+  <div class="steps">
+    <div class="step"><div class="n"></div><div><h3>Cryptographic identity</h3><p>Ed25519 keypairs, signed identity documents from your organisation's issuer, key rotation, suspension, revocation, archival, challenge-response authentication and exportable identity bundles. Lifecycle: PENDING → ACTIVE → SUSPENDED → REVOKED → ARCHIVED.</p></div></div>
+    <div class="step"><div class="n"></div><div><h3>Capabilities and delegated authority</h3><p>Signed capability tokens bound to actions, resources, amount limits, currency, purposes, environments, expiry, approval requirements and delegation depth. Delegation must attenuate; scope expansion and constraint weakening are rejected cryptographically. Revocation cascades to all descendants.</p></div></div>
+    <div class="step"><div class="n"></div><div><h3>Versioned policy with explanations</h3><p>Deny-overrides resolution across ALLOW, DENY, HUMAN_APPROVAL and REVERIFY; unmatched requests default to UNKNOWN which the gateway fails closed. Every decision includes reason codes, applicable policy versions, authority chain, trust snapshot, risk signals and a written explanation. The simulator evaluates without executing.</p></div></div>
+    <div class="step"><div class="n"></div><div><h3>Runtime enforcement gateway</h3><p>Signed agent requests with nonce replay protection and timestamp skew limits, rate limiting, plan quotas, tool mediation with SSRF-safe HTTP handlers, human approval queue with single-use approvals bound to the exact request, and signed execution receipts.</p></div></div>
+    <div class="step"><div class="n"></div><div><h3>Evidence ledger and trust epochs</h3><p>Per-organisation hash-chained, signed, append-only evidence with four provenance classes; tamper detection; JSON export. Trust epochs reopen on material changes (model, prompt, config, tools, owner, keys, delegation chain) and require explicit reverification with recorded continuity.</p></div></div>
+  </div>
+</div></section>
+<section class="alt"><div class="container">
+  <h2>What AgentPassport deliberately is not</h2>
+  <div class="grid-3" style="margin-top:20px">
+    <div class="feature"><h3>Not a directory</h3><p>Registering agents is the entry point, not the product. Value is in enforcement and evidence.</p></div>
+    <div class="feature"><h3>Not a token or blockchain</h3><p>No cryptocurrency, no token, no chain. Signed credentials and a hash chain solve the problem without them.</p></div>
+    <div class="feature"><h3>Not a black-box score</h3><p>No single opaque reputation number decides anything. Policy denies always win over trust.</p></div>
+  </div>
+</div></section>
+
+
+<footer class="site"><div class="container">
+  <div class="cols">
+    <div>
+      <div class="logo"><span class="logo-mark">A</span> AgentPassport</div>
+      <p style="margin-top:12px;max-width:320px">Identity, authorization, runtime enforcement, evidence and trust infrastructure for autonomous AI agents.</p>
+    </div>
+    <div><h4>Product</h4><a href="/product">Product overview</a><a href="/platform">Architecture</a><a href="/security">Security</a><a href="/integrations">Integrations</a><a href="/pricing">Pricing</a></div>
+    <div><h4>Developers</h4><a href="/docs">Documentation</a><a href="/docs#quickstart">Quickstart</a><a href="/docs#gateway">Gateway protocol</a><a href="/docs">API reference</a><a href="/research">Research</a></div>
+    <div><h4>Company</h4><a href="/about">About</a><a href="/enterprise">Enterprise</a><a href="/trust">Trust &amp; transparency</a><a href="/contact">Contact</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></div>
+  </div>
+  <div class="legal"><span>© 2027 AgentPassport. Open-core; see LICENSE in the repository.</span><span>No customer logos, testimonials or certifications are shown because none exist yet.</span></div>
+</div></footer>
+
+</body></html>

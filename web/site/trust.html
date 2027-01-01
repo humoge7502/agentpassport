@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trust & transparency — AgentPassport</title>
+<meta name="description" content="Reproduce the evidence behind AgentPassport's claims.">
+<meta property="og:title" content="Trust & transparency — AgentPassport">
+<meta property="og:description" content="Reproduce the evidence behind AgentPassport's claims.">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/site.css">
+</head>
+<body>
+<header class="site"><div class="container">
+  <a class="logo" href="/"><span class="logo-mark">A</span> AgentPassport</a>
+  <nav class="site"><a href="/product" class="">Product</a><a href="/platform" class="">Platform</a><a href="/security" class="">Security</a><a href="/integrations" class="">Integrations</a><a href="/pricing" class="">Pricing</a><a href="/docs" class="">Docs</a></nav>
+  <div class="header-cta"><a class="btn sm" href="/app">Open console</a><a class="btn primary sm" href="/docs#quickstart">Get started</a></div>
+</div></header>
+
+<section class="hero" style="padding:72px 0 56px"><div class="container narrow">
+  <span class="eyebrow">Trust &amp; transparency</span>
+  <h1>Claims we can back with commands.</h1>
+  <p class="lead">This product is new. There are no customers, certifications or audits to point to — so here is exactly what is verified and how you can reproduce it.</p>
+</div></section>
+<section><div class="container">
+  <div class="grid-2">
+    <div><h2>Reproduce the evidence</h2>
+      <pre><code>git clone &lt;repository&gt; &amp;&amp; cd Passport
+uv sync
+uv run pytest            # platform test suite
+uv run python -m benchmark.run   # AgentTrustBench
+uv run uvicorn agentpassport.api.app:create_app --factory</code></pre>
+      <p>Every feature claim on this site maps to a test in <code>tests/</code> or <code>benchmark/</code>.</p>
+    </div>
+    <div><h2>What we will not claim</h2>
+      <ul class="checks">
+        <li>No fabricated logos, customers, testimonials or partnerships</li>
+        <li>No “military-grade” or “unhackable” language</li>
+        <li>No SOC 2 / ISO claims without an audit</li>
+        <li>No benchmark numbers presented without the command to reproduce them</li>
+        <li>No claim that a valid signature makes a claim true — provenance only</li>
+      </ul>
+    </div>
+  </div>
+</div></section>
+
+
+<footer class="site"><div class="container">
+  <div class="cols">
+    <div>
+      <div class="logo"><span class="logo-mark">A</span> AgentPassport</div>
+      <p style="margin-top:12px;max-width:320px">Identity, authorization, runtime enforcement, evidence and trust infrastructure for autonomous AI agents.</p>
+    </div>
+    <div><h4>Product</h4><a href="/product">Product overview</a><a href="/platform">Architecture</a><a href="/security">Security</a><a href="/integrations">Integrations</a><a href="/pricing">Pricing</a></div>
+    <div><h4>Developers</h4><a href="/docs">Documentation</a><a href="/docs#quickstart">Quickstart</a><a href="/docs#gateway">Gateway protocol</a><a href="/docs">API reference</a><a href="/research">Research</a></div>
+    <div><h4>Company</h4><a href="/about">About</a><a href="/enterprise">Enterprise</a><a href="/trust">Trust &amp; transparency</a><a href="/contact">Contact</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></div>
+  </div>
+  <div class="legal"><span>© 2027 AgentPassport. Open-core; see LICENSE in the repository.</span><span>No customer logos, testimonials or certifications are shown because none exist yet.</span></div>
+</div></footer>
+
+</body></html>

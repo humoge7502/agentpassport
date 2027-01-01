@@ -229,6 +229,10 @@ def create_app(settings: Settings | None = None, platform: Platform | None = Non
             return HTMLResponse("<h1>AgentPassport</h1><p>Page not found.</p>", status_code=404)
         return HTMLResponse(target.read_text(encoding="utf-8"))
 
+    @app.get("/", response_class=HTMLResponse)
+    def root_page() -> HTMLResponse:
+        return website("home")
+
     if web and (web / "static").is_dir():
         app.mount("/static", StaticFiles(directory=str(web / "static")), name="static")
 

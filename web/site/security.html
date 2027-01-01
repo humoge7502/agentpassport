@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Security — AgentPassport</title>
+<meta name="description" content="AgentPassport security controls and honest limitations.">
+<meta property="og:title" content="Security — AgentPassport">
+<meta property="og:description" content="AgentPassport security controls and honest limitations.">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/site.css">
+</head>
+<body>
+<header class="site"><div class="container">
+  <a class="logo" href="/"><span class="logo-mark">A</span> AgentPassport</a>
+  <nav class="site"><a href="/product" class="">Product</a><a href="/platform" class="">Platform</a><a href="/security" class="active">Security</a><a href="/integrations" class="">Integrations</a><a href="/pricing" class="">Pricing</a><a href="/docs" class="">Docs</a></nav>
+  <div class="header-cta"><a class="btn sm" href="/app">Open console</a><a class="btn primary sm" href="/docs#quickstart">Get started</a></div>
+</div></header>
+
+<section class="hero" style="padding:72px 0 56px"><div class="container narrow">
+  <span class="eyebrow">Security</span>
+  <h1>Security is the product.</h1>
+  <p class="lead">What is implemented, what is verified by tests, and what remains an honest limitation — stated plainly.</p>
+</div></section>
+<section><div class="container">
+  <div class="grid-2">
+    <div>
+      <h2>Implemented controls</h2>
+      <ul class="checks">
+        <li>Ed25519 signatures for agent requests, identity documents, capability tokens, receipts and evidence records</li>
+        <li>Canonical JSON signed payloads; floats rejected to prevent cross-language ambiguity</li>
+        <li>Nonce replay cache and request timestamp skew limits</li>
+        <li>Challenge–response authentication with single-use challenges and short-lived agent tokens</li>
+        <li>Capability attenuation enforcement across delegation chains; cascading revocation</li>
+        <li>Deny-overrides policy resolution; UNKNOWN fails closed at the gateway</li>
+        <li>Per-agent rate limits and per-plan quotas (agents, members, policies, monthly executions)</li>
+        <li>Tenant isolation on every query; cross-tenant access verified by tests</li>
+        <li>Role-based access control with last-OWNER protection</li>
+        <li>API keys stored as SHA-256 hashes; session tokens hashed; passwords scrypt-hashed</li>
+        <li>Platform-managed issuer keys encrypted at rest with AES-256-GCM (master key from environment)</li>
+        <li>SSRF protection on HTTP tools: HTTPS only, host allowlist, private/loopback/link-local IP blocking, no redirects, response size cap</li>
+        <li>Hash-chained evidence with payload-hash and signature verification; tamper detection tested</li>
+        <li>Security audit log per organisation; evidence export</li>
+      </ul>
+    </div>
+    <div>
+      <h2>Honest limitations</h2>
+      <ul class="checks">
+        <li>No independent penetration test has been performed</li>
+        <li>No SOC 2, ISO 27001 or other certification exists</li>
+        <li>SQLite is single-node; no HA or horizontal scaling yet</li>
+        <li>No built-in SSO/SAML/SCIM yet — OIDC federation is a roadmap item</li>
+        <li>Tool credential brokering is not implemented; HTTP tools forward execution context headers only</li>
+        <li>Trust model parameters are documented defaults, not calibrated against production traffic</li>
+        <li>Platform-held issuer keys are encrypted at rest but not in an HSM/KMS — bring-your-own issuer keys is supported via external issuers</li>
+      </ul>
+      <div class="callout" style="margin-top:18px">Found a vulnerability? Please follow the responsible disclosure process in <code>SECURITY.md</code> in the repository.</div>
+    </div>
+  </div>
+</div></section>
+
+
+<footer class="site"><div class="container">
+  <div class="cols">
+    <div>
+      <div class="logo"><span class="logo-mark">A</span> AgentPassport</div>
+      <p style="margin-top:12px;max-width:320px">Identity, authorization, runtime enforcement, evidence and trust infrastructure for autonomous AI agents.</p>
+    </div>
+    <div><h4>Product</h4><a href="/product">Product overview</a><a href="/platform">Architecture</a><a href="/security">Security</a><a href="/integrations">Integrations</a><a href="/pricing">Pricing</a></div>
+    <div><h4>Developers</h4><a href="/docs">Documentation</a><a href="/docs#quickstart">Quickstart</a><a href="/docs#gateway">Gateway protocol</a><a href="/docs">API reference</a><a href="/research">Research</a></div>
+    <div><h4>Company</h4><a href="/about">About</a><a href="/enterprise">Enterprise</a><a href="/trust">Trust &amp; transparency</a><a href="/contact">Contact</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></div>
+  </div>
+  <div class="legal"><span>© 2027 AgentPassport. Open-core; see LICENSE in the repository.</span><span>No customer logos, testimonials or certifications are shown because none exist yet.</span></div>
+</div></footer>
+
+</body></html>

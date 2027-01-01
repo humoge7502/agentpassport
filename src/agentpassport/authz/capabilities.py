@@ -92,7 +92,8 @@ class Constraints:
         """
         if parent.max_amount is not None:
             child_max = _dec(self.max_amount)
-            if child_max is None or child_max > _dec(parent.max_amount):
+            parent_max = _dec(parent.max_amount)
+            if parent_max is None or child_max is None or child_max > parent_max:
                 return False
             if parent.currency and (self.currency or "").upper() != parent.currency.upper():
                 return False
@@ -385,7 +386,9 @@ class CapabilityService:
             else:
                 return AuthorityResult(False, "CAPABILITY_MISSING", "no capability supplied")
         if res.valid and (action is not None or resource is not None):
-            ok, reason, detail = self._request_permitted(res.capability, action, resource, context or {})
+            cap_obj = res.capability
+            assert cap_obj is not None
+            ok, reason, detail = self._request_permitted(cap_obj, action, resource, context or {})
             if not ok:
                 return AuthorityResult(False, reason, detail, res.capability, res.chain)
         return res
@@ -530,7 +533,9 @@ class CapabilityService:
         if c.max_amount is not None:
             if amount is None:
                 return False, "CAPABILITY_AMOUNT_REQUIRED", "capability requires an amount within its limit"
-            if _dec(amount) > _dec(c.max_amount):
+            amount_dec = _dec(amount)
+            limit = _dec(c.max_amount)
+            if amount_dec is None or limit is None or amount_dec > limit:
                 return False, "CAPABILITY_AMOUNT_EXCEEDED", f"amount {amount} exceeds limit {c.max_amount}"
             if c.currency and (context.get("currency") or "").upper() != c.currency.upper():
                 return False, "CAPABILITY_CURRENCY_MISMATCH", f"currency must be {c.currency}"
