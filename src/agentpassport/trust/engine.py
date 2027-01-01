@@ -242,9 +242,9 @@ class TrustEngine:
 
         # security behaviour
         anom_w = sum(w(e) for e in anomalies)
-        val = 1.0 - min(1.0, (anom_w + 0.5 * denied_w) / (allowed_w + denied_w + anom_w + 4.0)) if (decisions or anomalies) else 0.85
+        val = 1.0 - min(1.0, (anom_w + 0.5 * denied_w) / (allowed_w + denied_w + anom_w + 4.0))
         conf = min(1.0, len(decisions + anomalies) / 10.0)
-        add("security_behaviour", val, conf if (decisions or anomalies) else 0.3,
+        add("security_behaviour", val, conf if (decisions or anomalies) else 0.2,
             [e["record_id"] for e in (anomalies + decisions)[:10]], len(anomalies))
 
         # task outcome quality (confirmed outcomes only)

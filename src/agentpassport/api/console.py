@@ -243,9 +243,9 @@ def reverify_agent(agent_id: str, body: ReverifyAgentRequest | None = None,
 
 
 @router.get("/agents/{agent_id}/trust")
-def agent_trust(agent_id: str, ctx: AuthContext = Depends(require("agents:read")),
+def agent_trust(agent_id: str, action: str | None = None, ctx: AuthContext = Depends(require("agents:read")),
                 p: Platform = Depends(get_platform)):
-    return p.trust.snapshot(ctx.org_id, agent_id, persist=True)
+    return p.trust.snapshot(ctx.org_id, agent_id, action=action, persist=True)
 
 
 @router.get("/agents/{agent_id}/epochs")
@@ -363,8 +363,13 @@ def simulate_policy(body: SimulateRequest, ctx: AuthContext = Depends(require("p
                                             resource=body.resource, context=context)
             authority = r.to_dict()
         else:
-            precheck = {"code": "CAPABILITY_NOT_FOUND",
-                        "detail": "no active capability permits this action/resource/constraints"}
+            # Propagate the most informative per-capability failure reason.
+            first = checks[0] if checks else None
+            if first and first["reason_code"]:
+                precheck = {"code": first["reason_code"], "detail": first["detail"]}
+            else:
+                precheck = {"code": "CAPABILITY_NOT_FOUND",
+                            "detail": "no active capability permits this action/resource/constraints"}
     decision = p.engine.evaluate(ctx.org_id, body.agent_id, body.action, body.resource, context,
                                  authority=authority, precheck_failure=precheck, simulate=True)
     return {

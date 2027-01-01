@@ -17,7 +17,7 @@ from typing import Any
 
 from .crypto import canonical_json, generate_token, hash_token, sha256_hex
 from .db import Database, iso, parse_iso, pj, utcnow
-from .errors import QuotaExceededError, ValidationError
+from .errors import NotFoundError, QuotaExceededError, ValidationError
 from .ids import new_approval_id, new_id, new_receipt_id
 from .keys import GATEWAY_KEY_ID
 from .models import AuthenticateRequest, ExecuteRequest
@@ -343,7 +343,7 @@ class GatewayService:
                 "SELECT * FROM approvals WHERE id = ? AND org_id = ?", (approval_id, org_id)
             ).fetchone()
             if not row:
-                raise ValidationError("approval not found", code="not_found")
+                raise NotFoundError("approval not found")
             if row["status"] != "pending":
                 raise ValidationError(f"approval is already {row['status']}", code="conflict")
             if parse_iso(row["expires_at"]) <= now:
@@ -371,6 +371,13 @@ class GatewayService:
                          approval_id: str | None) -> tuple[int, dict[str, Any]]:
         agent_id = agent["id"]
         decision_id = decision["decision_id"]
+        # Record the pre-execution reliability prediction so outcomes can later calibrate trust.
+        er = decision.get("trust", {}).get("dimensions", {}).get("execution_reliability", {})
+        with self.db.transaction() as conn:
+            self.p.trust.record_prediction(
+                conn, org_id, req.agent_id, req.action, float(er.get("value", 0.5)),
+                float(er.get("confidence", 0.0)), decision_id,
+            )
         if not req.resource.startswith("tool:"):
             self._set_enforcement(decision_id, "unsupported_resource")
             return 400, _err("UNSUPPORTED_RESOURCE", "gateway mediates resources of the form tool:<name>")

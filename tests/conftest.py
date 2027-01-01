@@ -102,11 +102,14 @@ class Helper:
         assert r.status_code == expect, r.text
         return r.json()
 
-    def allow_payments_policy(self, org: dict, name: str = "allow-payments", **overrides) -> dict[str, Any]:
+    def allow_payments_policy(self, org: dict, name: str = "allow-payments", conditions: dict | None = None,
+                              **overrides) -> dict[str, Any]:
         definition = {
             "effect": "ALLOW", "priority": 100, "actions": ["payments.*"], "resources": ["tool:payments.*"],
             "conditions": {"environments": ["production"], "amount_lt": "1000"}, "reason_code": "POLICY_ALLOW_PAYMENTS",
         }
+        if conditions:
+            definition["conditions"] = {**definition["conditions"], **conditions}
         definition.update(overrides)
         return self.add_policy(org, name, definition)
 

@@ -298,6 +298,12 @@ class CapabilityService:
             res = self._verify_chain_conn(conn, org_id, payload, sig, require_stored_parent=True, allow_unregistered=True)
             if not res.valid:
                 raise ValidationError(f"delegation rejected: {res.reason_code} {res.detail}", code=res.reason_code)
+            subject = conn.execute(
+                "SELECT org_id FROM agents WHERE id = ?", (claims.subject_agent_id,)
+            ).fetchone()
+            if not subject or subject["org_id"] != org_id:
+                raise ValidationError("delegated subject agent does not belong to this organisation",
+                                      code="CAPABILITY_SUBJECT_WRONG_TENANT")
             existing = conn.execute("SELECT id FROM capabilities WHERE id = ?", (claims.id,)).fetchone()
             if existing:
                 return {"capability": self._row_to_dict(claims, token, "active"), "token": token, "duplicate": True}
