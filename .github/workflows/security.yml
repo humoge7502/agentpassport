@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/dependency-review-action@v4.4.1
+      - uses: actions/dependency-review-action@v4.9.0
         with:
           fail-on-severity: high
 
@@ -37,7 +37,7 @@ jobs:
       - name: Built-in secret scan
         run: python scripts/check_secrets.py
       - name: Gitleaks
-        uses: gitleaks/gitleaks-action@v6.2.0
+        uses: gitleaks/gitleaks-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Install and run pip-audit

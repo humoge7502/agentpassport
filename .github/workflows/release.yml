@@ -54,7 +54,7 @@ jobs:
         with:
           fetch-depth: 0
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v4.8.0
+        uses: softprops/action-gh-release@v3
         with:
           generate_release_notes: true
           body: |
