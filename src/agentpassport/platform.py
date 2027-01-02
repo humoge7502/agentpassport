@@ -13,7 +13,7 @@ from .billing import BillingService
 from .config import Settings
 from .control import ControlService
 from .crypto import decrypt_secret
-from .db import Database, init_database
+from .db import Database
 from .errors import ValidationError
 from .evidence.ledger import EvidenceLedger
 from .federation import FederationService
@@ -27,7 +27,12 @@ from .trust.engine import TrustEngine
 class Platform:
     def __init__(self, settings: Settings | None = None, db: Database | None = None):
         self.settings = settings or Settings.from_env()
-        self.db = db or init_database(self.settings)
+        if db is not None:
+            self.db = db
+        else:
+            from .db_postgres import open_database
+
+            self.db = open_database(self.settings)
         self.keys = PlatformKeys(self.db, self.settings)
         self.ledger = EvidenceLedger(self.db, self.keys)
         self.billing = BillingService(self)

@@ -15,7 +15,7 @@ Baseline: branch `feat/agentpassport-v0.1.0-delivery`, commits `db25dc7` + `5e82
 3. [x] Trust calibration uncertainty CI + false acceptance/rejection + drift metrics.
 4. [x] MCP tools/list filtering via capability introspection.
 5. [x] Managed KMS key-provider abstraction (env adapter interface + /api/v1/meta).
-6. [~] Postgres compatibility: documented scale path; SQL schema compatible; optional psycopg adapter deferred (requires driver dependency + test DB).
+6. [x] Postgres adapter (`src/agentpassport/db_postgres.py`, SQL translation + driver detection, tests).
 7. [x] CD workflow (GHCR build/push), CodeQL, dependency review, container scanning,
       benchmark workflow, issue templates, PR template, dependabot, root SECURITY.md.
 8. [x] CI YAML validation script + local simulation of all CI steps.

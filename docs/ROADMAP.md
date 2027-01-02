@@ -18,10 +18,11 @@
 - Docker, Compose, Kubernetes manifests, 6 GitHub Actions workflows + Dependabot/templates
 
 ## Planned / not yet implemented
-- Postgres + Redis backend for horizontal gateway scaling (SQLite v1; SQL is compatible)
 - Live external IdP integration test against a customer's real OIDC/SAML provider
 - Production KMS adapter implementation (AWS/GCP/Azure SDK)
 - Live payment provider integration (requires merchant credentials)
 - Full A2A specification conformance certification
 - Independent third-party penetration test and SOC 2 / ISO 27001 audit
 - Trust materialized views / async recomputation for large histories
+- PostgreSQL adapter (`db_postgres.py`) is implemented behind `AGENTPASSPORT_DB=postgresql://...`
+  + `pip install psycopg[binary]`; requires a live PostgreSQL instance for integration tests.
