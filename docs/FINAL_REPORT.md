@@ -42,6 +42,24 @@ Plus `.github/dependabot.yml`, issue templates (`bug_report.md`, `feature_reques
 GitHub; this repository has no remote and `gh` is unauthenticated, so workflows were validated
 locally (PyYAML parse + simulated CI commands + cross-platform path fixes).
 
+### GitHub Actions — live execution verified (2027-01-02)
+Branch `feat/agentpassport-v0.1.0-delivery` pushed to `https://github.com/humoge7502/agentpassport`.
+All push-triggered workflows succeeded on GitHub Actions (commit `3fb2ccb`):
+| Workflow | Run ID | Result |
+|----------|--------|--------|
+| CI (4 jobs: lint/mypy/tests/coverage, TS SDK build+e2e, Python SDK+quickstart, website/console) | 53316885747 | ✅ success |
+| Security & Dependency Review (secret scan, gitleaks, pip-audit) | 53316885750 | ✅ success |
+| AgentTrustBench (16 attacks + control) | 53316885756 | ✅ success |
+| CodeQL (Python) | 53316885916 | ✅ success |
+| CD (Docker build, smoke test, Trivy SARIF, GHCR push) | 53316885714 | ✅ success |
+
+`release.yml` triggers on `v*` tags (not pushed; would create a GitHub Release). `cd.yml`
+publishes to `ghcr.io/humoge7502/agentpassport` on non-PR pushes; GHCR API listing requires
+`read:packages` scope not present in the token.
+The remote repo's `main` branch previously contained a different implementation with 11
+Dependabot vulnerabilities; our delivery is isolated on the feature branch (no force-push, no
+history rewrite).
+
 ### Python quickstart against live server (uvicorn :18955)
 ```text
 agent        agt_...
