@@ -3,7 +3,7 @@ name: Security & Dependency Review
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, "feat/**"]
   schedule:
     - cron: "17 3 * * 0"
   workflow_dispatch:

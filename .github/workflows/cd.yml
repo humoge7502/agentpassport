@@ -2,7 +2,7 @@ name: CD (build, scan, publish GHCR)
 
 on:
   push:
-    branches: [main]
+    branches: [main, "feat/**"]
     tags: ["v*"]
   workflow_dispatch:
 
