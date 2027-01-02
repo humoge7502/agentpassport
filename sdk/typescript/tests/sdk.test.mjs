@@ -1,10 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import fs from 'node:fs';
 import { AgentPassportClient, generateLocalKeypair } from '../dist/index.js';
 
-const PY = process.env.AGENTPASSPORT_PYTHON || 'c:/Users/shubh/Passport/.venv/Scripts/python.exe';
-const ROOT = 'c:/Users/shubh/Passport';
+const TESTS_DIR = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(TESTS_DIR, '../../..');
+const IS_WIN = process.platform === 'win32';
+
+function resolvePython() {
+  if (process.env.AGENTPASSPORT_PYTHON) return process.env.AGENTPASSPORT_PYTHON;
+  const venvPy = IS_WIN
+    ? path.join(ROOT, '.venv', 'Scripts', 'python.exe')
+    : path.join(ROOT, '.venv', 'bin', 'python');
+  return fs.existsSync(venvPy) ? venvPy : IS_WIN ? 'python' : 'python3';
+}
+
+const PY = resolvePython();
 const PORT = 18931;
 const BASE = `http://127.0.0.1:${PORT}`;
 
@@ -20,7 +34,7 @@ function startServer() {
           AGENTPASSPORT_DB: ':memory:',
           AGENTPASSPORT_SIGNUP_ENABLED: 'true',
           AGENTPASSPORT_RATE_LIMIT: '5000',
-          PYTHONPATH: `${ROOT}/src;${ROOT}/sdk/python`,
+          PYTHONPATH: `${path.join(ROOT, 'src')}${path.delimiter}${path.join(ROOT, 'sdk', 'python')}`,
         },
         stdio: ['ignore', 'pipe', 'pipe'],
       }
