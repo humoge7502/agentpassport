@@ -44,9 +44,10 @@
 
 - **Not independently audited or penetration-tested.** No SOC 2 / ISO 27001 certification is
   claimed. This document describes first-party controls only.
-- SSO (OIDC/SAML) and SCIM are **not implemented** as live IdP integrations in this release;
-  only local password auth + API keys are implemented. See `docs/ROADMAP.md`.
-- MFA is not implemented (accounts are local password sessions).
+- OIDC SSO (configure/callback + local mock IdP flow), SCIM 2.0 user provisioning, and TOTP MFA
+  are implemented (`/api/v1/org/oidc`, `/api/v1/auth/oidc/callback`, `/api/v1/scim/v2/Users`,
+  `/api/v1/auth/mfa/*`); live external IdP integration requires the customer's IdP credentials
+  and metadata and is not exercised against a real third-party IdP in this repository.
 - Rate limiting is per-agent in SQLite; multi-node distributed limiting requires Redis.
 - Agent private keys generated server-side are returned once; transport security (TLS) is
   assumed to be provided by the deployment proxy.

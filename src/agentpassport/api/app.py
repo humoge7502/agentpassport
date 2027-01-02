@@ -138,12 +138,15 @@ def create_app(settings: Settings | None = None, platform: Platform | None = Non
 
     @app.get("/api/v1/meta")
     def meta(s: Settings = Depends(lambda: settings)) -> dict[str, Any]:
+        from ..kms import get_key_provider
+
         return {
             "service": SERVICE_NAME, "version": __version__, "api_version": API_VERSION,
             "environment": s.env, "signup_enabled": s.signup_enabled,
             "gateway_execute_url": "/v1/gateway/execute",
             "docs_url": "/docs", "openapi_url": "/openapi.json",
             "auth": "console: Authorization: Bearer <session token | api key>; gateway: signed agent requests",
+            "key_provider": get_key_provider().describe(),
         }
 
     # ------------------------------------------------------------------ public auth

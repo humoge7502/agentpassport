@@ -16,12 +16,17 @@ Requires: Python 3.12+, httpx, cryptography, agentpassport_sdk.
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import json
 import subprocess
 import sys
 from typing import Any
 
 from agentpassport_sdk import AgentCredentials, AgentPassportClient
+
+
+def _pattern_match(pattern: str, value: str) -> bool:
+    return pattern == "*" or pattern == value or fnmatch.fnmatchcase(value, pattern)
 
 
 class DownstreamMCP:
@@ -75,22 +80,33 @@ class ProtectedMCPProxy:
         self.allowed_tools: set[str] | None = None
 
     def _load_allowed_tools(self, tools: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        """Filter tools/list to those that the agent's capabilities cover."""
+        """Filter tools/list to those covered by the agent's active capabilities.
+
+        Uses capability introspection (GET /api/v1/capabilities) so discovery works
+        even without an ALLOW policy; a tool must match at least one active capability
+        action/resource pattern.
+        """
         if not self.protect_discovery:
             return tools
+        try:
+            caps = self.client._call(
+                "GET", f"/api/v1/capabilities?subject_agent_id={self.creds.agent_id}"
+            )[1].get("capabilities", [])
+        except Exception:
+            return []
+        active = [c for c in caps if c.get("status") == "active"]
         allowed = []
         for t in tools:
             name = str(t.get("name", ""))
             action = f"{self.action_prefix}.{name}"
             resource = f"tool:{action}"
-            # Use policy simulator (non-executing) to test coverage.
-            try:
-                res = self.client.simulate(self.creds.agent_id, action, resource, environment="mcp")
-                decision = (res.get("decision") or {}).get("decision")
-                if decision == "ALLOW":
-                    allowed.append(t)
-            except Exception:
-                continue
+            covered = any(
+                any(_pattern_match(p, action) for p in c.get("actions", []))
+                and any(_pattern_match(p, resource) for p in c.get("resources", []))
+                for c in active
+            )
+            if covered:
+                allowed.append(t)
         self.allowed_tools = {str(t.get("name", "")) for t in allowed}
         return allowed
 

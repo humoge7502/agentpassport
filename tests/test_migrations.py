@@ -15,9 +15,12 @@ def test_migrations_apply_once_and_persist(tmp_path):
     p1 = Platform(settings)
     with p1.db.read() as conn:
         tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        versions = [r[0] for r in conn.execute("SELECT version FROM schema_migrations")]
+        versions = [r[0] for r in conn.execute("SELECT version FROM schema_migrations ORDER BY version")]
+        user_cols = {r[1] for r in conn.execute("PRAGMA table_info(users)")}
     assert "agents" in tables and "evidence_records" in tables and "decisions" in tables
-    assert versions == [1]
+    assert "oidc_configs" in tables and "scim_tokens" in tables and "retention_runs" in tables
+    assert "mfa_secret_enc" in user_cols and "mfa_enabled" in user_cols
+    assert versions == [1, 2]
     p1.close()
 
     # Re-open: migrations are not re-applied and data survives.
@@ -25,7 +28,7 @@ def test_migrations_apply_once_and_persist(tmp_path):
     assert db.migrate() == []  # nothing new to apply
     p2 = Platform(settings, db)
     with p2.db.read() as conn:
-        assert conn.execute("SELECT version FROM schema_migrations").fetchall()[0][0] == 1
+        assert [r[0] for r in conn.execute("SELECT version FROM schema_migrations ORDER BY version")] == [1, 2]
     p2.close()
 
 

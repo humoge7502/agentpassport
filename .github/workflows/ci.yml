@@ -2,24 +2,51 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, "feat/**"]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  python:
+  lint-type-test:
+    name: Lint, typecheck, tests, benchmark
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.12"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
-      - run: pip install -e ./sdk/python -e . pytest pytest-cov httpx ruff mypy
-      - run: ruff check src tests sdk benchmark integrations
-      - run: mypy src
-      - run: pytest tests benchmark -q --cov=agentpassport --cov-report=term-missing
-      - run: python scripts/check_secrets.py
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ./sdk/python -e . pytest pytest-cov httpx ruff mypy
+      - name: Ruff lint
+        run: ruff check src tests sdk benchmark integrations scripts
+      - name: Mypy typecheck
+        run: mypy src
+      - name: Secret scan
+        run: python scripts/check_secrets.py
+      - name: Pytest + coverage
+        run: pytest tests benchmark -q --cov=agentpassport --cov-report=term-missing --cov-report=xml
+      - name: Upload coverage artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-xml
+          path: coverage.xml
+          if-no-files-found: ignore
 
   typescript-sdk:
+    name: TypeScript SDK build and e2e
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -27,10 +54,81 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: { python-version: "3.12" }
+        with:
+          python-version: "3.12"
       - uses: actions/setup-node@v4
-        with: { node-version: "22" }
-      - run: pip install -e ../../sdk/python -e ../.. pytest httpx
-      - run: npm install
-      - run: npm run typecheck
-      - run: npm test
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: sdk/typescript/package-lock.json
+      - name: Install Python deps
+        run: pip install -e ../../sdk/python -e ../.. pytest httpx
+      - name: Install npm deps
+        run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Build
+        run: npm run build
+      - name: E2E against live gateway
+        env:
+          AGENTPASSPORT_PYTHON: python
+        run: npm test
+
+  python-sdk-and-quickstart:
+    name: Python SDK + runnable quickstart
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ./sdk/python -e . pytest httpx
+      - run: pytest tests/test_sdk_python.py -q
+      - name: Start server and run quickstart
+        run: |
+          AGENTPASSPORT_DB=":memory:" uvicorn agentpassport.api.app:create_app --factory --host 127.0.0.1 --port 8000 &
+          SERVER_PID=$!
+          for i in $(seq 1 30); do
+            curl -sf http://127.0.0.1:8000/healthz && break || sleep 1
+          done
+          python examples/quickstart/quickstart.py http://127.0.0.1:8000
+          kill $SERVER_PID
+
+  website-and-console:
+    name: Website and console verification
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ./sdk/python -e . pytest httpx
+      - name: Regenerate and validate static site
+        run: |
+          python scripts/build_site.py
+          python - <<'PY'
+          from pathlib import Path
+          pages = list(Path("web/site").glob("*.html"))
+          assert len(pages) >= 15, f"expected 15+ pages, got {len(pages)}"
+          for p in pages:
+              text = p.read_text(encoding="utf-8")
+              assert "<!doctype html>" in text.lower() and "</html>" in text.lower(), p
+          print(f"validated {len(pages)} HTML pages")
+          PY
+      - name: Verify console assets and API routes
+        run: |
+          python - <<'PY'
+          from fastapi.testclient import TestClient
+          from agentpassport.config import Settings
+          from agentpassport.platform import Platform
+          from agentpassport.api.app import create_app
+          p = Platform(Settings(database_path=":memory:"))
+          c = TestClient(create_app(p.settings, p))
+          assert c.get("/").status_code == 200
+          assert c.get("/app").status_code == 200
+          assert c.get("/docs").status_code == 200
+          assert c.get("/openapi.json").status_code == 200
+          for route in ["/product","/platform","/security","/integrations","/pricing","/docs","/enterprise","/research","/trust","/about","/contact","/privacy","/terms"]:
+              assert c.get(route).status_code == 200, route
+          print("website + console + openapi routes OK")
+          PY

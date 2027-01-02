@@ -16,12 +16,14 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "sdk" / "python"))
 sys.path.insert(0, str(ROOT / "tests"))
 
+import secrets  # noqa: E402
+
+from agentpassport_sdk.client import AgentCredentials, sign_request_payload  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+
+from agentpassport.api.app import create_app  # noqa: E402
 from agentpassport.config import Settings  # noqa: E402
 from agentpassport.platform import Platform  # noqa: E402
-from agentpassport.api.app import create_app  # noqa: E402
-from fastapi.testclient import TestClient  # noqa: E402
-from agentpassport_sdk.client import AgentCredentials, sign_request_payload  # noqa: E402
-import secrets  # noqa: E402
 
 
 def main() -> None:

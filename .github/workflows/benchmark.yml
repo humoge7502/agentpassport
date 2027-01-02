@@ -1,0 +1,33 @@
+name: AgentTrustBench
+
+on:
+  pull_request:
+    paths:
+      - "src/agentpassport/**"
+      - "benchmark/**"
+      - "tests/**"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    name: Reproducible AgentTrustBench (16 attacks + control)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ./sdk/python -e . pytest pytest-cov httpx
+      - name: Run benchmark
+        run: pytest benchmark -v --tb=short
+      - name: Publish summary
+        if: always()
+        run: |
+          echo "## AgentTrustBench Results" >> "$GITHUB_STEP_SUMMARY"
+          echo "Ran 16 attack scenarios + 1 positive control against the real gateway and evidence ledger." >> "$GITHUB_STEP_SUMMARY"
+          pytest benchmark -q >> "$GITHUB_STEP_SUMMARY" || true

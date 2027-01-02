@@ -6,22 +6,22 @@
 - Versioned deny-overrides policy engine + simulator + approvals
 - Fail-closed runtime gateway + replay/rate/quota/SSRF protections + signed receipts
 - Hash-chained signed evidence ledger with provenance classes
-- 10-dimension trust engine + epochs + calibration
+- 10-dimension trust engine + epochs + calibration (Brier, ECE, Wilson 95% CI, FAR/FRR, drift)
 - Federation trust verification + revocation
 - RBAC + multi-tenant console API + audit log
+- Enterprise: OIDC SSO config/callback, SCIM 2.0 provisioning, TOTP MFA, org deletion, retention sweep
+- KMS provider abstraction (`kms.py`; external adapter interface; local AES-256-GCM default)
 - Billing plans, quotas, metering, draft invoices (payment provider disabled)
 - Python SDK, TypeScript SDK, MCP stdio proxy, A2A verifier, framework adapters
 - Static website (15 pages) + dependency-free console SPA
 - AgentTrustBench (16 attack scenarios + positive control)
-- Docker, Compose, Kubernetes manifests, CI workflow
+- Docker, Compose, Kubernetes manifests, 6 GitHub Actions workflows + Dependabot/templates
 
 ## Planned / not yet implemented
-- Postgres + Redis backend for horizontal gateway scaling
-- Live OIDC/SAML SSO and SCIM provisioning
-- MFA (TOTP/WebAuthn)
+- Postgres + Redis backend for horizontal gateway scaling (SQLite v1; SQL is compatible)
+- Live external IdP integration test against a customer's real OIDC/SAML provider
+- Production KMS adapter implementation (AWS/GCP/Azure SDK)
 - Live payment provider integration (requires merchant credentials)
-- Managed KMS adapter for platform keys
 - Full A2A specification conformance certification
 - Independent third-party penetration test and SOC 2 / ISO 27001 audit
-- Organization deletion + fine-grained evidence retention worker
 - Trust materialized views / async recomputation for large histories

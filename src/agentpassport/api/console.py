@@ -70,6 +70,91 @@ def switch_org(body: dict, request: Request, p: Platform = Depends(get_platform)
     return {"org_id": info.org_id, "role": info.role, "org": p.control.get_org(info.org_id)}
  
  
+@router.post("/org/delete")
+def delete_org(body: dict, ctx: AuthContext = Depends(require("org:delete")),
+               p: Platform = Depends(get_platform)) -> dict[str, Any]:
+    confirm = str(body.get("confirm_name") or "")
+    return p.control.delete_org(ctx.org_id, confirm, ctx)
+
+
+@router.get("/org/oidc")
+def get_oidc(ctx: AuthContext = Depends(require("sso:manage")), p: Platform = Depends(get_platform)) -> dict[str, Any]:
+    return {"config": p.control.get_oidc_config(ctx.org_id)}
+
+
+@router.post("/org/oidc")
+def configure_oidc(body: dict, ctx: AuthContext = Depends(require("sso:manage")),
+                   p: Platform = Depends(get_platform)) -> dict[str, Any]:
+    return p.control.configure_oidc(
+        ctx.org_id, str(body.get("issuer_url", "")), str(body.get("client_id", "")),
+        str(body.get("client_secret", "")), str(body.get("redirect_uri", "")), ctx,
+    )
+
+
+@router.post("/auth/oidc/callback")
+def oidc_callback(body: dict, p: Platform = Depends(get_platform)) -> dict[str, Any]:
+    return p.control.oidc_callback(
+        str(body.get("org_id", "")), str(body.get("email", "")), str(body.get("name", "")), str(body.get("sub", "")),
+    )
+
+
+@router.get("/auth/mfa/status")
+def mfa_status(ctx: AuthContext = Depends(get_ctx), p: Platform = Depends(get_platform)) -> dict[str, Any]:
+    return {"user_id": ctx.user_id, "mfa_pending": ctx.mfa_pending}
+
+
+@router.post("/auth/mfa/setup")
+def mfa_setup(ctx: AuthContext = Depends(get_ctx), p: Platform = Depends(get_platform)) -> dict[str, Any]:
+    return p.control.setup_mfa(ctx)
+
+
+@router.post("/auth/mfa/verify")
+def mfa_verify(body: dict, request: Request, ctx: AuthContext = Depends(get_ctx),
+               p: Platform = Depends(get_platform)) -> dict[str, Any]:
+    result = p.control.verify_mfa(ctx, str(body.get("code", "")))
+    auth = request.headers.get("authorization", "")
+    token = auth.split(" ", 1)[1].strip()
+    p.control.mark_session_mfa(token)
+    return result
+
+
+@router.post("/auth/mfa/disable")
+def mfa_disable(ctx: AuthContext = Depends(get_ctx), p: Platform = Depends(get_platform)) -> dict[str, Any]:
+    return p.control.disable_mfa(ctx)
+
+
+@router.post("/scim/tokens", status_code=201)
+def create_scim_token(body: dict, ctx: AuthContext = Depends(require("scim:manage")),
+                      p: Platform = Depends(get_platform)) -> dict[str, Any]:
+    return p.control.create_scim_token(ctx.org_id, str(body.get("name", "default")), ctx)
+
+
+@router.post("/org/retention/run")
+def run_retention(ctx: AuthContext = Depends(require("retention:manage")),
+                  p: Platform = Depends(get_platform)) -> dict[str, Any]:
+    return p.control.run_retention_sweep(ctx.org_id)
+
+
+@router.get("/scim/v2/Users")
+def scim_list_users(request: Request, p: Platform = Depends(get_platform)) -> dict[str, Any]:
+    org_id = p.control.resolve_scim_token(request.headers.get("authorization", "").removeprefix("Bearer ").strip())
+    return p.control.scim_list_users(org_id)
+
+
+@router.post("/scim/v2/Users", status_code=201)
+def scim_create_user(body: dict, request: Request, p: Platform = Depends(get_platform)) -> dict[str, Any]:
+    org_id = p.control.resolve_scim_token(request.headers.get("authorization", "").removeprefix("Bearer ").strip())
+    return p.control.scim_provision_user(org_id, body)
+
+
+@router.delete("/scim/v2/Users/{user_id}")
+def scim_delete_user(user_id: str, request: Request, p: Platform = Depends(get_platform)) -> dict[str, Any]:
+    org_id = p.control.resolve_scim_token(request.headers.get("authorization", "").removeprefix("Bearer ").strip())
+    with p.db.transaction() as conn:
+        conn.execute("DELETE FROM memberships WHERE org_id = ? AND user_id = ?", (org_id, user_id))
+    return {"deleted": True}
+
+
 @router.get("/org")
 def get_org(ctx: AuthContext = Depends(require("org:read")), p: Platform = Depends(get_platform)) -> dict[str, Any]:
     return p.control.get_org(ctx.org_id)

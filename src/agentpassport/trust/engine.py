@@ -473,9 +473,15 @@ class TrustEngine:
                 "SELECT predicted, confidence, outcome FROM trust_predictions WHERE org_id = ? AND outcome IS NOT NULL",
                 (org_id,),
             ).fetchall()
+            drift_rows = conn.execute(
+                "SELECT created_at, outcome FROM trust_predictions WHERE org_id = ? AND outcome IS NOT NULL ORDER BY created_at ASC",
+                (org_id,),
+            ).fetchall()
         n = len(rows)
         if n == 0:
             return {"n": 0, "brier_score": None, "ece": None, "buckets": [],
+                    "confidence_interval_95": [0.0, 0.0], "false_acceptance_rate": 0.0,
+                    "false_rejection_rate": 0.0, "uncertainty_std": 0.0, "drift": 0.0,
                     "note": "No resolved predictions yet. Metrics are computed from real observed outcomes only."}
         brier = sum((r["predicted"] - r["outcome"]) ** 2 for r in rows) / n
         buckets = []
@@ -490,11 +496,37 @@ class TrustEngine:
             ece += (len(b) / n) * abs(acc - avg_pred)
             buckets.append({"range": [lo, hi], "count": len(b), "avg_predicted": round(avg_pred, 4),
                             "observed_rate": round(acc, 4)})
+        # Statistical uncertainty: Wilson score interval for observed success rate
+        p = sum(r["outcome"] for r in rows) / n
+        z = 1.96
+        denom = 1 + z * z / n
+        center = (p + z * z / (2 * n)) / denom
+        margin = z * ((p * (1 - p) / n + z * z / (4 * n * n)) ** 0.5) / denom
+        ci = [round(max(0.0, center - margin), 4), round(min(1.0, center + margin), 4)]
+        # False acceptance (predicted >=0.7 but outcome 0) and false rejection (predicted <0.3 but outcome 1)
+        fa = [r for r in rows if r["predicted"] >= 0.7 and r["outcome"] == 0]
+        fr = [r for r in rows if r["predicted"] < 0.3 and r["outcome"] == 1]
+        pred_hi = [r for r in rows if r["predicted"] >= 0.7]
+        pred_lo = [r for r in rows if r["predicted"] < 0.3]
+        far = round(len(fa) / len(pred_hi), 4) if pred_hi else 0.0
+        frr = round(len(fr) / len(pred_lo), 4) if pred_lo else 0.0
+        # Drift: absolute difference between first half and second half observed outcome rate
+        half = n // 2
+        drift = 0.0
+        if half >= 1 and n - half >= 1:
+            first = sum(r["outcome"] for r in drift_rows[:half]) / half
+            second = sum(r["outcome"] for r in drift_rows[half:]) / (n - half)
+            drift = round(abs(second - first), 4)
         return {
             "n": n,
             "brier_score": round(brier, 4),
             "ece": round(ece, 4),
             "mean_confidence": round(sum(r["confidence"] for r in rows) / n, 4),
             "buckets": buckets,
-            "note": "Brier score and ECE computed over resolved gateway predictions only.",
+            "confidence_interval_95": ci,
+            "uncertainty_std": round((p * (1 - p) / n) ** 0.5, 4),
+            "false_acceptance_rate": far,
+            "false_rejection_rate": frr,
+            "drift": drift,
+            "note": "Brier score, ECE, Wilson 95% CI, FAR/FRR and drift computed over resolved gateway predictions only.",
         }

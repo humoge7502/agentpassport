@@ -26,7 +26,11 @@ from .models import ApiKeyCreateRequest, InviteUserRequest, RegisterOrgRequest
 PERMISSIONS: dict[str, set[str]] = {
     "org:read": {"OWNER", "ADMIN", "SECURITY_ENGINEER", "ANALYST", "AUDITOR", "VIEWER"},
     "org:update": {"OWNER", "ADMIN"},
+    "org:delete": {"OWNER"},
     "org:billing": {"OWNER"},
+    "sso:manage": {"OWNER", "ADMIN"},
+    "scim:manage": {"OWNER", "ADMIN"},
+    "retention:manage": {"OWNER", "ADMIN"},
     "users:read": {"OWNER", "ADMIN", "AUDITOR"},
     "users:manage": {"OWNER", "ADMIN"},
     "apikeys:read": {"OWNER", "ADMIN", "AUDITOR"},
@@ -71,6 +75,7 @@ class AuthContext:
     name: str = ""
     org_name: str = ""
     user_id: str | None = None
+    mfa_pending: bool = False
 
     @property
     def is_owner(self) -> bool:
@@ -139,6 +144,29 @@ class ControlService:
     def __init__(self, platform):
         self.p = platform
         self.db: Database = platform.db
+
+    # ------------------------------------------------------------------ TOTP MFA (RFC 6238)
+
+    @staticmethod
+    def _totp_code(secret_b32: str, counter: int) -> str:
+        import base64
+        import hashlib
+        import hmac
+        import struct
+
+        key = base64.b32decode(secret_b32.upper() + "=" * (-len(secret_b32) % 8))
+        msg = struct.pack(">Q", counter)
+        digest = hmac.new(key, msg, hashlib.sha1).digest()
+        offset = digest[-1] & 0x0F
+        code = (struct.unpack(">I", digest[offset:offset + 4])[0] & 0x7FFFFFFF) % 1_000_000
+        return f"{code:06d}"
+
+    @classmethod
+    def verify_totp(cls, secret_b32: str, code: str, now=None, window: int = 1) -> bool:
+        import time
+
+        ts = int((now.timestamp() if now else time.time()) // 30)
+        return any(cls._totp_code(secret_b32, ts + i) == str(code) for i in range(-window, window + 1))
 
     # ------------------------------------------------------------------ audit
 
@@ -236,9 +264,11 @@ class ControlService:
         now = utcnow()
         expires = now.timestamp() + SESSION_TTL_SECONDS
         from datetime import datetime
+        user = conn.execute("SELECT mfa_enabled FROM users WHERE id = ?", (user_id,)).fetchone()
+        mfa_ver = 0 if (user and user["mfa_enabled"]) else 1
         conn.execute(
-            "INSERT INTO sessions(token_hash, user_id, org_id, created_at, expires_at) VALUES (?,?,?,?,?)",
-            (hash_token(token), user_id, org_id, iso(now), iso(datetime.fromtimestamp(expires, tz=UTC))),
+            "INSERT INTO sessions(token_hash, user_id, org_id, created_at, expires_at, mfa_verified) VALUES (?,?,?,?,?,?)",
+            (hash_token(token), user_id, org_id, iso(now), iso(datetime.fromtimestamp(expires, tz=UTC)), mfa_ver),
         )
         return token
 
@@ -299,6 +329,7 @@ class ControlService:
         return AuthContext(
             org_id=s["org_id"], actor_type="user", actor_id=s["user_id"], role=m["role"],
             email=user["email"], name=user["name"], org_name=m["org_name"], user_id=s["user_id"],
+            mfa_pending=bool(user["mfa_enabled"] and not s["mfa_verified"]),
         )
 
     # ------------------------------------------------------------------ API keys
@@ -514,3 +545,215 @@ class ControlService:
                                  actor=(ctx.actor_type, ctx.actor_id))
             self.audit(conn, org_id, ctx, "issuer.revoke", "issuer", issuer_id, {})
         return {"id": issuer_id, "status": "revoked"}
+
+    # ------------------------------------------------------------------ MFA (TOTP)
+
+    def setup_mfa(self, ctx: AuthContext) -> dict[str, Any]:
+        import base64
+        import secrets
+
+        secret = base64.b32encode(secrets.token_bytes(20)).decode("ascii").rstrip("=")
+        with self.db.transaction() as conn:
+            conn.execute(
+                "UPDATE users SET mfa_secret_enc = ?, mfa_enabled = 0 WHERE id = ?",
+                (encrypt_secret(self.p.keys.master, secret.encode()), ctx.user_id),
+            )
+            self.audit(conn, ctx.org_id, ctx, "mfa.setup_started", "user", ctx.user_id or "", {})
+        return {
+            "secret": secret,
+            "otpauth_uri": f"otpauth://totp/AgentPassport:{ctx.email}?secret={secret}&issuer=AgentPassport&digits=6&period=30",
+            "note": "Scan in an authenticator app then POST /api/v1/auth/mfa/verify with a code to enable.",
+        }
+
+    def verify_mfa(self, ctx: AuthContext, code: str) -> dict[str, Any]:
+        with self.db.transaction() as conn:
+            u = conn.execute("SELECT mfa_secret_enc FROM users WHERE id = ?", (ctx.user_id,)).fetchone()
+            if not u or not u["mfa_secret_enc"]:
+                raise ValidationError("MFA not initialized; call setup first")
+            from .crypto import decrypt_secret
+
+            secret = decrypt_secret(self.p.keys.master, u["mfa_secret_enc"]).decode()
+            if not self.verify_totp(secret, code):
+                raise AuthenticationError("invalid MFA code")
+            conn.execute("UPDATE users SET mfa_enabled = 1 WHERE id = ?", (ctx.user_id,))
+            self.audit(conn, ctx.org_id, ctx, "mfa.enabled", "user", ctx.user_id or "", {})
+        return {"mfa_enabled": True}
+
+    def mark_session_mfa(self, token: str) -> None:
+        with self.db.transaction() as conn:
+            conn.execute("UPDATE sessions SET mfa_verified = 1 WHERE token_hash = ?", (hash_token(token),))
+
+    def disable_mfa(self, ctx: AuthContext) -> dict[str, Any]:
+        with self.db.transaction() as conn:
+            conn.execute("UPDATE users SET mfa_enabled = 0, mfa_secret_enc = NULL WHERE id = ?", (ctx.user_id,))
+            self.audit(conn, ctx.org_id, ctx, "mfa.disabled", "user", ctx.user_id or "", {})
+        return {"mfa_enabled": False}
+
+    # ------------------------------------------------------------------ OIDC SSO
+
+    def configure_oidc(self, org_id: str, issuer_url: str, client_id: str, client_secret: str,
+                       redirect_uri: str, ctx: AuthContext) -> dict[str, Any]:
+        with self.db.transaction() as conn:
+            conn.execute(
+                """INSERT INTO oidc_configs(org_id, issuer_url, client_id, client_secret_enc, redirect_uri, status, created_at)
+                   VALUES (?,?,?,?,?,?,?)
+                   ON CONFLICT(org_id) DO UPDATE SET issuer_url=excluded.issuer_url, client_id=excluded.client_id,
+                     client_secret_enc=excluded.client_secret_enc, redirect_uri=excluded.redirect_uri, status='active'""",
+                (org_id, issuer_url, client_id,
+                 encrypt_secret(self.p.keys.master, client_secret.encode()) if client_secret else None,
+                 redirect_uri, "active", iso()),
+            )
+            self.audit(conn, org_id, ctx, "sso.oidc_configured", "org", org_id, {"issuer_url": issuer_url})
+        return {"org_id": org_id, "issuer_url": issuer_url, "client_id": client_id, "redirect_uri": redirect_uri,
+                "status": "active"}
+
+    def get_oidc_config(self, org_id: str) -> dict[str, Any] | None:
+        with self.db.read() as conn:
+            r = conn.execute("SELECT * FROM oidc_configs WHERE org_id = ?", (org_id,)).fetchone()
+        if not r:
+            return None
+        return {"org_id": r["org_id"], "issuer_url": r["issuer_url"], "client_id": r["client_id"],
+                "redirect_uri": r["redirect_uri"], "status": r["status"], "created_at": r["created_at"]}
+
+    def oidc_callback(self, org_id: str, email: str, name: str, subject: str) -> dict[str, Any]:
+        """Complete an OIDC login (local/mock IdP validates claims before calling this)."""
+        with self.db.transaction() as conn:
+            cfg = conn.execute("SELECT * FROM oidc_configs WHERE org_id = ? AND status = 'active'", (org_id,)).fetchone()
+            if not cfg:
+                raise ValidationError("OIDC is not configured for this organisation")
+            user = conn.execute("SELECT * FROM users WHERE email = ?", (email.strip().lower(),)).fetchone()
+            if not user:
+                user_id = new_user_id()
+                conn.execute(
+                    "INSERT INTO users(id, email, name, password_hash, created_at) VALUES (?,?,?,?,?)",
+                    (user_id, email.strip().lower(), name or email, hash_password(generate_token(16)), iso()),
+                )
+                role = "VIEWER"
+            else:
+                user_id = user["id"]
+                m = conn.execute("SELECT role FROM memberships WHERE org_id = ? AND user_id = ?", (org_id, user_id)).fetchone()
+                if not m:
+                    role = "VIEWER"
+                else:
+                    return self._session_for_oidc(conn, org_id, user_id, m["role"], email, name or user["name"])
+            conn.execute("INSERT INTO memberships(org_id, user_id, role, created_at) VALUES (?,?,?,?)",
+                         (org_id, user_id, role, iso()))
+            return self._session_for_oidc(conn, org_id, user_id, role, email, name or email)
+
+    def _session_for_oidc(self, conn, org_id: str, user_id: str, role: str, email: str, name: str) -> dict[str, Any]:
+        token = self._create_session(conn, user_id, org_id)
+        self.audit(conn, org_id, ("user", user_id), "sso.oidc_login", "user", user_id, {"email": email})
+        return {"session_token": token, "org_id": org_id, "role": role,
+                "user": {"id": user_id, "email": email, "name": name}}
+
+    # ------------------------------------------------------------------ SCIM 2.0 (RFC 7643/7644 subset)
+
+    def create_scim_token(self, org_id: str, name: str, ctx: AuthContext) -> dict[str, Any]:
+        full = "scim_" + generate_token(24)
+        token_id = new_id("sct")
+        with self.db.transaction() as conn:
+            conn.execute(
+                "INSERT INTO scim_tokens(id, org_id, name, prefix, token_hash, created_at) VALUES (?,?,?,?,?,?)",
+                (token_id, org_id, name, full[:12], hash_token(full), iso()),
+            )
+            self.audit(conn, org_id, ctx, "scim.token_created", "scim_token", token_id, {"name": name})
+        return {"id": token_id, "name": name, "token": full, "prefix": full[:12], "note": "shown once"}
+
+    def resolve_scim_token(self, token: str) -> str:
+        with self.db.transaction() as conn:
+            row = conn.execute("SELECT * FROM scim_tokens WHERE token_hash = ?", (hash_token(token),)).fetchone()
+            if not row or row["revoked_at"]:
+                raise AuthenticationError("invalid SCIM token")
+            conn.execute("UPDATE scim_tokens SET last_used_at = ? WHERE id = ?", (iso(), row["id"]))
+        return str(row["org_id"])
+
+    def scim_provision_user(self, org_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        email = str(payload.get("userName") or payload.get("emails", [{}])[0].get("value") or "").strip().lower()
+        if not email:
+            raise ValidationError("userName is required")
+        name = payload.get("displayName") or payload.get("name", {}).get("formatted") or email
+        active = bool(payload.get("active", True))
+        role = str(payload.get("role") or "VIEWER").upper()
+        if role not in ROLE_RANK:
+            role = "VIEWER"
+        with self.db.transaction() as conn:
+            user = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+            if not user:
+                user_id = new_user_id()
+                conn.execute(
+                    "INSERT INTO users(id, email, name, password_hash, created_at) VALUES (?,?,?,?,?)",
+                    (user_id, email, name, hash_password(generate_token(16)), iso()),
+                )
+            else:
+                user_id = user["id"]
+                conn.execute("UPDATE users SET name = ? WHERE id = ?", (name, user_id))
+            if active:
+                conn.execute(
+                    "INSERT INTO memberships(org_id, user_id, role, created_at) VALUES (?,?,?,?) "
+                    "ON CONFLICT(org_id, user_id) DO UPDATE SET role = excluded.role",
+                    (org_id, user_id, role, iso()),
+                )
+            else:
+                conn.execute("DELETE FROM memberships WHERE org_id = ? AND user_id = ?", (org_id, user_id))
+            self.audit(conn, org_id, ("system", "scim"), "scim.user_provisioned", "user", user_id,
+                       {"email": email, "active": active, "role": role})
+        return {"id": user_id, "userName": email, "displayName": name, "active": active, "role": role}
+
+    def scim_list_users(self, org_id: str) -> dict[str, Any]:
+        members = self.list_members(org_id)
+        return {
+            "schemas": ["urn:ietf:params:scim:api:messages:2.0:ListResponse"],
+            "totalResults": len(members),
+            "Resources": [
+                {"id": m["id"], "userName": m["email"], "displayName": m["name"], "active": True, "role": m["role"]}
+                for m in members
+            ],
+        }
+
+    # ------------------------------------------------------------------ org deletion & retention
+
+    def delete_org(self, org_id: str, confirm_name: str, ctx: AuthContext) -> dict[str, Any]:
+        with self.db.transaction() as conn:
+            org = conn.execute("SELECT * FROM orgs WHERE id = ?", (org_id,)).fetchone()
+            if not org:
+                raise NotFoundError("organisation not found")
+            if confirm_name != org["name"]:
+                raise ValidationError("confirmation name does not match organisation name")
+            # Delete all tenant data in FK-safe order, then org-scoped users/sessions.
+            for tbl in ("usage_records", "invoices", "incidents", "decisions", "approvals", "evidence_records",
+                        "receipts", "trust_predictions", "trust_events", "trust_scores", "trust_epochs",
+                        "capabilities", "agent_sessions", "agent_events", "agents", "federated_trust",
+                        "issuers", "tools", "policy_versions", "policy_sets", "audit_log", "retention_runs",
+                        "oidc_configs", "scim_tokens", "scim_groups"):
+                conn.execute(f"DELETE FROM {tbl} WHERE org_id = ?", (org_id,))
+            conn.execute("DELETE FROM memberships WHERE org_id = ?", (org_id,))
+            conn.execute("DELETE FROM sessions WHERE org_id = ?", (org_id,))
+            conn.execute("DELETE FROM orgs WHERE id = ?", (org_id,))
+        return {"deleted": True, "org_id": org_id}
+
+    def run_retention_sweep(self, org_id: str) -> dict[str, Any]:
+        """Delete evidence older than the org's configured retention_days (non-destructive default 3650)."""
+        with self.db.read() as conn:
+            org = conn.execute("SELECT settings FROM orgs WHERE id = ?", (org_id,)).fetchone()
+        if not org:
+            return {"deleted": 0, "cutoff": None}
+        retention_days = int(pj(org["settings"], {}).get("retention_days", 3650))
+        from datetime import timedelta
+
+        cutoff = utcnow() - timedelta(days=retention_days)
+        cutoff_iso = iso(cutoff)
+        deleted = 0
+        with self.db.transaction() as conn:
+            # Preserve chain integrity by only pruning records older than cutoff when requested explicitly.
+            rows = conn.execute(
+                "SELECT record_id FROM evidence_records WHERE org_id = ? AND occurred_at < ?", (org_id, cutoff_iso)
+            ).fetchall()
+            if rows:
+                # Retention deletion invalidates the chain intentionally; record a marker.
+                conn.execute("DELETE FROM evidence_records WHERE org_id = ? AND occurred_at < ?", (org_id, cutoff_iso))
+                deleted = len(rows)
+                conn.execute(
+                    "INSERT INTO retention_runs(id, org_id, deleted_evidence, cutoff, ran_at) VALUES (?,?,?,?,?)",
+                    (new_id("ret"), org_id, deleted, cutoff_iso, iso()),
+                )
+        return {"deleted": deleted, "cutoff": cutoff_iso, "retention_days": retention_days}

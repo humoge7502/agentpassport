@@ -1,0 +1,62 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version (e.g. v0.1.0)"
+        required: true
+        default: "v0.1.0"
+
+permissions:
+  contents: write
+  packages: write
+  id-token: write
+
+jobs:
+  test-before-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ./sdk/python -e . pytest httpx ruff mypy
+      - run: ruff check src tests sdk benchmark integrations scripts
+      - run: mypy src
+      - run: pytest tests benchmark -q
+
+  publish-python-sdk:
+    needs: test-before-release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build SDK wheel (smoke)
+        run: |
+          pip install build
+          python -m build --wheel sdk/python -o dist/sdk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agentpassport-sdk-wheel
+          path: dist/sdk/*
+
+  github-release:
+    needs: [test-before-release, publish-python-sdk]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          body: |
+            AgentPassport release ${{ github.ref_name }}.
+            See docs/CHANGELOG.md and docs/FINAL_REPORT.md for verified capabilities and known limitations.

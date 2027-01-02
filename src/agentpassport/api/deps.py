@@ -24,6 +24,8 @@ def get_ctx(request: Request, p: Platform = Depends(get_platform)) -> AuthContex
         ctx = p.control.resolve_api_key(token)
     else:
         ctx = p.control.resolve_session(token)
+        if ctx.mfa_pending and not request.url.path.endswith("/auth/mfa/verify"):
+            raise AuthenticationError("MFA verification required; POST /api/v1/auth/mfa/verify with your TOTP code")
     request.state.ctx = ctx
     return ctx
 
