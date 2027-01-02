@@ -14,12 +14,11 @@ import base64
 import json
 import secrets
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 REQUEST_DOMAIN = b"agentpassport-request-v1\n"
 CAPABILITY_DOMAIN = b"agentpassport-capability-v1\n"
@@ -57,8 +56,8 @@ def canonical_json(obj: Any) -> bytes:
 
 
 def _now_iso(dt: datetime | None = None) -> str:
-    dt = dt or datetime.now(timezone.utc)
-    return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+    dt = dt or datetime.now(UTC)
+    return dt.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
 
 
 def _load_private(private_key_b64: str) -> Ed25519PrivateKey:
@@ -88,7 +87,7 @@ class AgentCredentials:
     private_key: str
 
     @classmethod
-    def from_dict(cls, d: dict[str, Any]) -> "AgentCredentials":
+    def from_dict(cls, d: dict[str, Any]) -> AgentCredentials:
         return cls(agent_id=d["agent_id"], key_id=d["key_id"], public_key=d["public_key"], private_key=d["private_key"])
 
     def to_dict(self) -> dict[str, str]:
@@ -212,7 +211,7 @@ class AgentPassportClient:
     def close(self) -> None:
         self._client.close()
 
-    def __enter__(self) -> "AgentPassportClient":
+    def __enter__(self) -> AgentPassportClient:
         return self
 
     def __exit__(self, *exc) -> None:
@@ -222,14 +221,14 @@ class AgentPassportClient:
 
     @classmethod
     def register_org(cls, base_url: str, *, org_name: str, email: str, password: str, name: str,
-                     **kwargs: Any) -> "AgentPassportClient":
+                     **kwargs: Any) -> AgentPassportClient:
         client = cls(base_url, **kwargs)
         _, data = client._call("POST", "/api/v1/auth/register",
                                {"org_name": org_name, "email": email, "password": password, "name": name}, auth=False)
         client.session_token = data["session_token"]
         return client
 
-    def login(self, email: str, password: str) -> "AgentPassportClient":
+    def login(self, email: str, password: str) -> AgentPassportClient:
         _, data = self._call("POST", "/api/v1/auth/login", {"email": email, "password": password}, auth=False)
         self.session_token = data["session_token"]
         return self
@@ -429,4 +428,4 @@ class AgentPassportClient:
 
 
 def default_future_iso(seconds: int = 3600) -> str:
-    return _now_iso(datetime.now(timezone.utc) + timedelta(seconds=seconds))
+    return _now_iso(datetime.now(UTC) + timedelta(seconds=seconds))

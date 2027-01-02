@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from conftest import Helper
+from conftest import Helper, future_iso, now_iso
 
 
 def test_community_agent_quota_and_upgrade(h: Helper):
@@ -72,7 +72,7 @@ def _build_external_issuer(org_b: dict, platform):
         "issuer_type": "issuer", "issuer_id": issuer_id, "issuer_public_key": pub,
         "actions": ["payments.charge"], "resources": ["tool:payments.charge"],
         "constraints": {"max_amount": "100.00", "currency": "USD"},
-        "issued_at": "2027-01-01T00:00:00.000Z", "expires_at": "2027-01-02T00:00:00.000Z",
+        "issued_at": now_iso(), "expires_at": future_iso(3600),
         "delegation_depth": 0, "max_depth": 0, "parent_id": None,
     }
     return {"issuer_id": issuer_id, "public_key": pub, "private_key": priv, "token": encode_token(payload, priv),

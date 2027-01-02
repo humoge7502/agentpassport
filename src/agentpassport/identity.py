@@ -48,7 +48,7 @@ def validate_public_key(public_key: str) -> str:
     try:
         load_public_key(public_key)
     except Exception as exc:  # noqa: BLE001
-        raise ValidationError(f"invalid Ed25519 public key: {exc}")
+        raise ValidationError(f"invalid Ed25519 public key: {exc}") from exc
     return public_key
 
 
@@ -440,7 +440,7 @@ class IdentityService:
 
 
 def auth_challenge_message(nonce: str, agent_id: str) -> bytes:
-    return AUTH_CHALLENGE_DOMAIN + f"{nonce}\n{agent_id}".encode("utf-8")
+    return AUTH_CHALLENGE_DOMAIN + f"{nonce}\n{agent_id}".encode()
 
 
 def _plus_seconds(dt, seconds: int):

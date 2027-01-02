@@ -11,7 +11,7 @@ import time
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from ..db import Database, iso, j, parse_iso, pj, utcnow
+from ..db import Database, iso, j, pj, utcnow
 from ..ids import new_decision_id
 from .capabilities import pattern_matches
 
@@ -157,10 +157,6 @@ class DecisionEngine:
             epoch = conn.execute(
                 "SELECT * FROM trust_epochs WHERE org_id = ? AND agent_id = ? ORDER BY epoch DESC LIMIT 1", (org_id, agent_id)
             ).fetchone()
-            recent_denial_count = conn.execute(
-                "SELECT COUNT(*) AS n FROM decisions WHERE org_id = ? AND agent_id = ? AND decision IN ('DENY','REVERIFY','UNKNOWN') AND created_at >= ?",
-                (org_id, agent_id, iso(_shift(now, -3600))),
-            ).fetchone()["n"]
         settings = pj(org["settings"], {}) if org else {}
         agent_labels = pj(agent["labels"], []) if agent else []
         epoch_dict = dict(epoch) if epoch else None

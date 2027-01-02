@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import time
 from pathlib import Path
 from typing import Any
 
@@ -189,8 +188,8 @@ def create_app(settings: Settings | None = None, platform: Platform | None = Non
     def gateway_delegate(body: DelegateCapabilityRequest, p: Platform = Depends(get_platform)) -> dict[str, Any]:
         try:
             payload, _sig = decode_token(body.token)
-        except ValidationError:
-            raise ValidationError("token is malformed", code="CAPABILITY_MALFORMED")
+        except ValidationError as exc:
+            raise ValidationError("token is malformed", code="CAPABILITY_MALFORMED") from exc
         org_id = payload.get("org_id")
         if not org_id:
             raise ValidationError("token has no organisation", code="CAPABILITY_MALFORMED")

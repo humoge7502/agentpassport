@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from datetime import UTC
 from typing import Any
 
 from .crypto import (
-    decrypt_secret,
     encrypt_secret,
     export_private_key,
     generate_api_key,
@@ -126,8 +126,8 @@ def validate_org_settings(settings: dict[str, Any]) -> dict[str, Any]:
         else:
             try:
                 num = float(v)
-            except (TypeError, ValueError):
-                raise ValidationError(f"setting {k} must be numeric")
+            except (TypeError, ValueError) as exc:
+                raise ValidationError(f"setting {k} must be numeric") from exc
             lo, hi = spec
             if not (lo <= num <= hi):
                 raise ValidationError(f"setting {k} must be between {lo} and {hi}")
@@ -235,10 +235,10 @@ class ControlService:
         token = generate_token(32)
         now = utcnow()
         expires = now.timestamp() + SESSION_TTL_SECONDS
-        from datetime import datetime, timezone
+        from datetime import datetime
         conn.execute(
             "INSERT INTO sessions(token_hash, user_id, org_id, created_at, expires_at) VALUES (?,?,?,?,?)",
-            (hash_token(token), user_id, org_id, iso(now), iso(datetime.fromtimestamp(expires, tz=timezone.utc))),
+            (hash_token(token), user_id, org_id, iso(now), iso(datetime.fromtimestamp(expires, tz=UTC))),
         )
         return token
 

@@ -122,8 +122,8 @@ def test_tenant_isolation(h: Helper):
     h.create_tool(org_b, "payments.charge")
     h.allow_payments_policy(org_b)
     agent_b = h.register_agent(org_b, "B agent")
-    cap_b = h.issue_capability(org_b, agent_b["credentials"]["agent_id"], ["payments.charge"], ["tool:payments.charge"],
-                               constraints={"max_amount": "500.00", "currency": "USD"})
+    h.issue_capability(org_b, agent_b["credentials"]["agent_id"], ["payments.charge"], ["tool:payments.charge"],
+                       constraints={"max_amount": "500.00", "currency": "USD"})
 
     # Tenant B cannot see or mutate tenant A's agent, capability, or evidence.
     assert h.client.get(f"/api/v1/agents/{agent_a}", headers=org_b["headers"]).status_code == 404
@@ -159,7 +159,6 @@ def test_multi_org_membership_and_switch(h: Helper):
     org1 = h.register_org("First Org")
     org2 = h.register_org("Second Org")
     # Invite org1's owner into org2 as admin.
-    email = "shared@example.test"
     h.client.post("/api/v1/auth/register", json={"org_name": "Dummy", "email": Ids.email("d"), "password": "dummy-password-1",
                                                  "name": "D"})
     org_a = h.register_org("Alpha")

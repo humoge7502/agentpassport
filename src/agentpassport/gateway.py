@@ -18,7 +18,7 @@ from typing import Any
 from .crypto import canonical_json, generate_token, hash_token, sha256_hex
 from .db import Database, iso, parse_iso, pj, utcnow
 from .errors import NotFoundError, QuotaExceededError, ValidationError
-from .ids import new_approval_id, new_id, new_receipt_id
+from .ids import new_approval_id, new_receipt_id
 from .keys import GATEWAY_KEY_ID
 from .models import AuthenticateRequest, ExecuteRequest
 
@@ -74,7 +74,7 @@ class GatewayService:
         try:
             msg = request_message(signed_payload(req))
         except TypeError as exc:
-            raise ValidationError(f"request contains values that cannot be canonicalised (floats are not allowed): {exc}")
+            raise ValidationError(f"request contains values that cannot be canonicalised (floats are not allowed): {exc}") from exc
 
         with self.db.read() as conn:
             agent = conn.execute("SELECT * FROM agents WHERE id = ?", (req.agent_id,)).fetchone()
@@ -226,6 +226,11 @@ class GatewayService:
             if not res.valid:
                 # Tenant check: a capability id from another org must look like not-found, not forbidden.
                 return {"valid": False, "reason_code": res.reason_code, "detail": res.detail}
+            # Subject binding: cap.subject_agent_id must equal the authenticated agent, else same-org theft works.
+            cap_subject = str((res.capability or {}).get("subject_agent_id", ""))
+            if cap_subject != req.agent_id:
+                return {"valid": False, "reason_code": "CAPABILITY_NOT_FOUND",
+                        "detail": "capability does not belong to the authenticated agent"}
             return {"valid": True, "capability": res.capability, "chain": res.chain}
         caps = self.p.capabilities.capabilities_for_agent(org_id, req.agent_id)
         first_failure: tuple[str, str] | None = None

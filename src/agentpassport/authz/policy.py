@@ -30,8 +30,8 @@ def validate_definition(defn: dict[str, Any]) -> None:
         if cond.get(amt_field) is not None:
             try:
                 float(str(cond[amt_field]))
-            except ValueError:
-                raise PolicyError(f"conditions.{amt_field} must be numeric")
+            except ValueError as exc:
+                raise PolicyError(f"conditions.{amt_field} must be numeric") from exc
     trust = cond.get("trust")
     if trust is not None:
         if not isinstance(trust, dict):

@@ -7,7 +7,6 @@ import threading
 import time
 
 import pytest
-
 from agentpassport_sdk import AgentPassportClient, sign_request_payload
 
 
@@ -51,8 +50,8 @@ def test_sdk_full_flow(live_server):
     dup_email = client.login("sdk@example.test", "sdk-password-123")
     assert dup_email.me()["org"]["name"] == "SDK Co"
 
-    cap = client.issue_capability(reg.agent_id, ["payments.charge"], ["tool:payments.charge"],
-                                  constraints={"max_amount": "200.00", "currency": "USD"})
+    client.issue_capability(reg.agent_id, ["payments.charge"], ["tool:payments.charge"],
+                            constraints={"max_amount": "200.00", "currency": "USD"})
     client.create_policy("allow-pay", effect="ALLOW", actions=["payments.*"], resources=["tool:payments.*"],
                          conditions={"amount_lt": "1000"}, reason_code="POLICY_ALLOW_PAYMENTS")
 
@@ -132,14 +131,13 @@ def test_sdk_delegation_and_approval(live_server):
     assert ap.status_code == 202
 
     # Scope expansion through the SDK-built token is rejected by the server
+
     from agentpassport_sdk import decode_capability_token
-    import base64, json
     child_payload = decode_capability_token(child["token"])
     child_payload = dict(child_payload, id="cap_attack_0001", actions=["payments.*"])
     from agentpassport_sdk.client import _encode_capability
     # Attempt scope expansion signed by the *delegator's* key — server must reject
     forged = _encode_capability(child_payload, a.credentials.private_key)
-    import httpx
     r = client._client.post("/v1/gateway/delegate", json={"token": forged})
     assert r.status_code == 422 and r.json()["error"]["code"] == "DELEGATION_ACTION_EXPANSION"
     client.close()

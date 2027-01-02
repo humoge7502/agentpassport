@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from conftest import Helper
 
 
 def _iso(dt):
-    return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+    return dt.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
 
 
 def test_replay_is_rejected(h: Helper):
@@ -28,7 +28,7 @@ def test_replay_is_rejected(h: Helper):
 
 def test_timestamp_skew_rejected(h: Helper):
     ctx = h.onboard_payments_agent()
-    old = _iso(datetime.now(timezone.utc) - timedelta(hours=2))
+    old = _iso(datetime.now(UTC) - timedelta(hours=2))
     body = h.sign_execute(ctx["creds"], "payments.charge", "tool:payments.charge", params={"amount": "5.00"},
                           amount="5.00", currency="USD", timestamp=old)
     r = h.client.post("/v1/gateway/execute", json=body)
@@ -132,7 +132,7 @@ def test_denied_approval_blocks_and_deny_policy_overrides_approval(h: Helper):
 
 def test_approval_expiry(h: Helper, platform):
     ctx = h.onboard_payments_agent(constraints={"max_amount": "500.00", "currency": "USD", "requires_approval": True})
-    org, creds = ctx["creds"]["agent_id"], ctx["creds"]
+    creds = ctx["creds"]
     first = h.execute(creds, "payments.charge", "tool:payments.charge", params={"amount": "40.00"},
                       amount="40.00", currency="USD").json()
     approval_id = first["approval"]["id"]
@@ -198,8 +198,8 @@ def test_tool_errors_produce_failed_receipts_and_never_allow_silently(h: Helper)
     h.create_tool(ctx["org"], "payments.refund")
     h.allow_payments_policy(ctx["org"], name="allow-refunds", actions=["payments.refund"], resources=["tool:payments.refund"],
                             conditions={"environments": ["production"], "amount_lt": "1000"})
-    cap = h.issue_capability(ctx["org"], ctx["creds"]["agent_id"], ["payments.refund"], ["tool:payments.refund"],
-                             constraints={"max_amount": "500.00", "currency": "USD"})
+    h.issue_capability(ctx["org"], ctx["creds"]["agent_id"], ["payments.refund"], ["tool:payments.refund"],
+                       constraints={"max_amount": "500.00", "currency": "USD"})
     r = h.execute(ctx["creds"], "payments.refund", "tool:payments.refund", params={}, amount="10.00", currency="USD")
     assert r.status_code == 200
     body = r.json()

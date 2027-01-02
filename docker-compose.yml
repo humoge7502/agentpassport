@@ -1,0 +1,17 @@
+services:
+  agentpassport:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      AGENTPASSPORT_ENV: development
+      AGENTPASSPORT_DB: /data/agentpassport.db
+      AGENTPASSPORT_HOST: 0.0.0.0
+      AGENTPASSPORT_PORT: "8000"
+      AGENTPASSPORT_SIGNUP_ENABLED: "true"
+      AGENTPASSPORT_RATE_LIMIT: "600"
+    volumes:
+      - agentpassport-data:/data
+    restart: unless-stopped
+volumes:
+  agentpassport-data:

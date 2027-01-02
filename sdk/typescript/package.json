@@ -1,0 +1,19 @@
+{
+  "name": "@agentpassport/sdk",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Zero-dependency did:key/Ed25519 TypeScript SDK for AgentPassport",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12"
+  }
+}

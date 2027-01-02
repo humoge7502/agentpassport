@@ -10,7 +10,6 @@ from __future__ import annotations
 import ipaddress
 import json
 import socket
-import time
 from typing import Any
 from urllib.parse import urlparse
 
@@ -18,7 +17,7 @@ import httpx
 
 from .crypto import sha256_hex
 from .db import Database, iso, j, pj
-from .errors import ConflictError, NotFoundError, ValidationError
+from .errors import ConflictError, ValidationError
 from .ids import new_id
 
 MAX_RESPONSE_BYTES = 64 * 1024
@@ -107,7 +106,6 @@ class ToolService:
 
     def execute(self, org_id: str, tool: dict[str, Any], params: dict[str, Any], context: dict[str, Any]) -> tuple[str, dict[str, Any], str | None]:
         """Returns (outcome, result, error_code). Never raises for tool-side failures."""
-        started = time.perf_counter()
         if tool["status"] != "active":
             return "failed", {"error": "TOOL_DISABLED"}, "TOOL_DISABLED"
         try:

@@ -13,7 +13,6 @@ from ..ids import new_id
 from ..models import (
     ApiKeyCreateRequest,
     ChangePlanRequest,
-    DelegateCapabilityRequest,
     FederatedTrustRequest,
     IncidentCreateRequest,
     IncidentUpdateRequest,
@@ -306,8 +305,8 @@ def revoke_capability(capability_id: str, body: RevokeAgentRequest | None = None
                       ctx: AuthContext = Depends(require("capabilities:manage")), p: Platform = Depends(get_platform)):
     try:
         result = p.capabilities.revoke(ctx.org_id, capability_id, reason=(body.reason if body else ""), actor=ctx.actor_ref)
-    except ValidationError:
-        raise NotFoundError("capability not found")
+    except ValidationError as exc:
+        raise NotFoundError("capability not found") from exc
     with p.db.transaction() as conn:
         p.control.audit(conn, ctx.org_id, ctx, "capability.revoke", "capability", capability_id,
                         {"reason": body.reason if body else ""})

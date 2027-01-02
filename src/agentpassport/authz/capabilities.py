@@ -5,6 +5,7 @@ from __future__ import annotations
 import fnmatch
 import json
 from dataclasses import dataclass, field
+from datetime import UTC
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
@@ -49,8 +50,8 @@ def _dec(value: str | None) -> Decimal | None:
         return None
     try:
         return Decimal(str(value))
-    except (InvalidOperation, ValueError):
-        raise ValidationError(f"invalid decimal amount: {value!r}")
+    except (InvalidOperation, ValueError) as exc:
+        raise ValidationError(f"invalid decimal amount: {value!r}") from exc
 
 
 @dataclass
@@ -63,7 +64,7 @@ class Constraints:
     requires_approval: bool = False
 
     @classmethod
-    def from_dict(cls, d: dict[str, Any] | None) -> "Constraints":
+    def from_dict(cls, d: dict[str, Any] | None) -> Constraints:
         d = d or {}
         return cls(
             expires_at=d.get("expires_at"),
@@ -84,7 +85,7 @@ class Constraints:
             "requires_approval": self.requires_approval,
         }
 
-    def tighter_or_equal(self, parent: "Constraints") -> bool:
+    def tighter_or_equal(self, parent: Constraints) -> bool:
         """True if this (child) constraint set is no weaker than ``parent``.
 
         Expiry is compared separately at token level (effective expiry of child
@@ -146,7 +147,7 @@ class CapabilityClaims:
         }
 
     @classmethod
-    def from_payload(cls, payload: dict[str, Any]) -> "CapabilityClaims":
+    def from_payload(cls, payload: dict[str, Any]) -> CapabilityClaims:
         return cls(
             id=payload["id"],
             org_id=payload["org_id"],
@@ -185,7 +186,7 @@ def decode_token(token: str) -> tuple[dict[str, Any], str]:
         sig = b64d(parts[2])
         sig_b64 = b64e(sig)
     except Exception as exc:  # noqa: BLE001
-        raise ValidationError(f"malformed capability token: {exc}")
+        raise ValidationError(f"malformed capability token: {exc}") from exc
     if not isinstance(payload, dict) or payload.get("v") != TOKEN_VERSION:
         raise ValidationError("unsupported capability token version")
     return payload, sig_b64
@@ -262,8 +263,8 @@ class CapabilityService:
             constraints = dict(constraints or {})
             if constraints.get("expires_at") is None:
                 exp = utcnow().timestamp() + expires_in_seconds
-                from datetime import datetime, timezone
-                constraints["expires_at"] = iso(datetime.fromtimestamp(exp, tz=timezone.utc))
+                from datetime import datetime
+                constraints["expires_at"] = iso(datetime.fromtimestamp(exp, tz=UTC))
             else:
                 cexp = parse_iso(constraints["expires_at"])
                 hard = utcnow().timestamp() + expires_in_seconds
@@ -388,6 +389,8 @@ class CapabilityService:
         if res.valid and (action is not None or resource is not None):
             cap_obj = res.capability
             assert cap_obj is not None
+            if action is None or resource is None:
+                return AuthorityResult(False, "REQUEST_INCOMPLETE", "action and resource are both required for permission checks", res.capability, res.chain)
             ok, reason, detail = self._request_permitted(cap_obj, action, resource, context or {})
             if not ok:
                 return AuthorityResult(False, reason, detail, res.capability, res.chain)
