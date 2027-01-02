@@ -7,32 +7,40 @@ Date: 2027-01-02 | Branch: `feat/agentpassport-v0.1.0-delivery` (off `main` @ `b
 ### Python test suite (tests + benchmark)
 ```powershell
 .venv\Scripts\python.exe -m pytest tests benchmark -q
-# 84 passed, 1 warning in 13.76s
+# 93 passed, 1 warning in 12.40s
 ```
-Breakdown: 63 platform tests (`tests/`), 4 integration tests (`tests/test_integrations.py`),
-17 AgentTrustBench scenarios (`benchmark/test_agent_trust_bench.py`).
+Breakdown: 65 platform tests (`tests/`), 7 enterprise SSO/MFA/SCIM tests, 2 Postgres adapter tests,
+4 integration tests (`tests/test_integrations.py`), 17 AgentTrustBench scenarios (`benchmark/test_agent_trust_bench.py`).
 
-### Static analysis & typing
+### Static analysis, typing, secrets, workflows
 ```powershell
-.venv\Scripts\python.exe -m ruff check src tests sdk benchmark integrations
-# All checks passed!
-.venv\Scripts\python.exe -m mypy src
-# Success: no issues found in 27 source files
-```
-
-### Secret scan
-```powershell
-.venv\Scripts\python.exe scripts/check_secrets.py
-# No committed secrets detected.
+.venv\Scripts\python.exe -m ruff check src tests sdk benchmark integrations scripts   # All checks passed!
+.venv\Scripts\python.exe -m mypy src                                                   # Success: no issues found in 29 source files
+.venv\Scripts\python.exe scripts/check_secrets.py                                      # No committed secrets detected.
+.venv\Scripts\python.exe scripts/validate_workflows.py                                 # Validated 6 workflow files
 ```
 
-### TypeScript SDK end-to-end against live Python gateway
+### TypeScript SDK (clean install, typecheck, build, live e2e)
 ```powershell
-cd sdk/typescript
-tsc -p tsconfig.json
-node --test tests/sdk.test.mjs
+cd sdk/typescript && npm install && npm run typecheck && npm run build && npm test
 # ✔ TypeScript SDK end-to-end against live AgentPassport gateway | pass 1 fail 0
 ```
+
+### GitHub Actions workflows (committed under `.github/`)
+| Workflow | Jobs |
+|----------|------|
+| `ci.yml` | lint/mypy/tests/coverage, TS SDK build+e2e, Python SDK+quickstart, website/console/OpenAPI validation |
+| `cd.yml` | Docker build, container smoke test, Trivy scan + SARIF, GHCR push (non-PR) |
+| `codeql.yml` | Python CodeQL analysis |
+| `security.yml` | dependency review, gitleaks, pip-audit |
+| `benchmark.yml` | AgentTrustBench (16 attacks + control) with job summary |
+| `release.yml` | test gate → Python SDK wheel build → GitHub Release |
+Plus `.github/dependabot.yml`, issue templates (`bug_report.md`, `feature_request.md`, `config.yml`),
+`pull_request_template.md`, and root `SECURITY.md`.
+
+**Note**: Workflows require a GitHub remote and authenticated `gh`/token to actually execute on
+GitHub; this repository has no remote and `gh` is unauthenticated, so workflows were validated
+locally (PyYAML parse + simulated CI commands + cross-platform path fixes).
 
 ### Python quickstart against live server (uvicorn :18955)
 ```text
