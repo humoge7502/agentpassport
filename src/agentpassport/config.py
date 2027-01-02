@@ -34,7 +34,7 @@ class Settings:
         return self.env == "production"
 
     @classmethod
-    def from_env(cls) -> "Settings":
+    def from_env(cls) -> Settings:
         env = os.environ.get("AGENTPASSPORT_ENV", "development").lower()
         master = os.environ.get("AGENTPASSPORT_MASTER_KEY", "")
         is_default = not master

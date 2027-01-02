@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from conftest import Helper, future_iso, now_iso
+from conftest import Helper, future_iso
 
 
 def _setup_chain(h: Helper):
@@ -122,8 +122,9 @@ def test_forged_signature_rejected(h: Helper):
     s = _setup_chain(h)
     child = h.build_delegation(s["root_token"], s["a"], s["b"]["agent_id"])
     # Tamper with the payload body (change amount limit) without re-signing.
-    from agentpassport.authz.capabilities import decode_token
     import base64
+
+    from agentpassport.authz.capabilities import decode_token
     payload, sig = decode_token(child["token"])
     payload["constraints"]["max_amount"] = "9999.00"
     raw = base64.urlsafe_b64encode(
@@ -180,10 +181,8 @@ def test_cascading_revocation(h: Helper):
 
 def test_expired_capability_rejected_on_verification(h: Helper, platform):
     s = _setup_chain(h)
-    from agentpassport.authz.capabilities import encode_token
-    from agentpassport.crypto import load_private_key
     # Build a token signed by the org issuer that expired in the past.
-    from agentpassport.authz.capabilities import decode_token
+    from agentpassport.authz.capabilities import decode_token, encode_token
     payload, _ = decode_token(s["root_token"])
     payload = dict(payload)
     payload["id"] = "cap_expired_test"

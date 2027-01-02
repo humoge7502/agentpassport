@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import secrets
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -20,15 +20,15 @@ from agentpassport.gateway import REQUEST_DOMAIN as SIGNING_MESSAGE_PREFIX  # no
 
 
 def _iso(dt: datetime) -> str:
-    return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+    return dt.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
 
 
 def now_iso() -> str:
-    return _iso(datetime.now(timezone.utc))
+    return _iso(datetime.now(UTC))
 
 
 def future_iso(seconds: int = 3600) -> str:
-    return _iso(datetime.now(timezone.utc) + timedelta(seconds=seconds))
+    return _iso(datetime.now(UTC) + timedelta(seconds=seconds))
 
 
 class Ids:

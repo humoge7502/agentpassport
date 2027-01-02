@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import base64
-
-from conftest import Helper, future_iso
+from conftest import Helper
 
 
 def _sign_challenge(creds: dict, nonce: str, agent_id: str) -> str:

@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 from .db import Database, iso, j, pj, utcnow
-from .errors import NotFoundError, PermissionDeniedError, QuotaExceededError, ValidationError
+from .errors import NotFoundError, QuotaExceededError, ValidationError
 from .ids import new_id, new_invoice_id
 
 PLANS: dict[str, dict[str, Any]] = {

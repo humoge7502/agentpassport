@@ -8,10 +8,8 @@ provided only as a convenience and is always accompanied by its dimensions.
 
 from __future__ import annotations
 
-import math
 from typing import Any
 
-from ..crypto import canonical_json, sha256_hex
 from ..db import Database, iso, j, parse_iso, pj, utcnow
 from ..errors import NotFoundError, ValidationError
 from ..evidence.ledger import CLASS_WEIGHTS
